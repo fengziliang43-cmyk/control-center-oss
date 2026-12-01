@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>zh_CN</string>
+	<key>CFBundleExecutable</key>
+	<string>AppleData</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.control-center.appledata</string>
+	<key>CFBundleName</key>
+	<string>中控台数据助手</string>
+	<key>CFBundleDisplayName</key>
+	<string>中控台数据助手</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>个人中控台</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>中控台总览要显示你今明两天的日程。只在这台 Mac 上读，不改日历；不读地点、备注和参与人。</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>中控台总览要显示你今明两天的日程。只在这台 Mac 上读，不改日历；不读地点、备注和参与人。</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>中控台总览要显示今明两天到期和已经过期的提醒。只在这台 Mac 上读，不改提醒事项。</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>中控台总览要显示今明两天到期和已经过期的提醒。只在这台 Mac 上读，不改提醒事项。</string>
+</dict>
+</plist>

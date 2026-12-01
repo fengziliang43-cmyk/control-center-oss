@@ -1,0 +1,12 @@
+{
+  "tiers": [
+    {
+      "name": "writing-helper",
+      "tier": "core",
+      "note": "配置说明"
+    }
+  ],
+  "favorites": [
+    "writing-helper"
+  ]
+}

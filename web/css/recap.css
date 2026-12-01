@@ -1,0 +1,117 @@
+[data-page="recap"]{
+  --r-ink:#15171c;--r-muted:rgba(21,23,28,.68);--r-dim:rgba(21,23,28,.42);
+  --r-soft:rgba(255,255,255,.42);--r-strong:rgba(255,255,255,.86);--r-track:rgba(0,0,0,.08);
+  --r-blue:#0a7cff;--r-rose:#ff375f;--r-purple:#5e5ce6;--r-body:#a64cdb;
+  --r-idea:#ff9500;--r-green:#22b45a;--r-cyan:#00a6b8;--r-warn:#ff7a00;--r-bad:#ff3b30;
+  --r-unassigned:rgba(21,23,28,.28);--r-shadow:rgba(0,0,0,.12);
+  --r-project-1:var(--r-blue);--r-project-2:var(--r-rose);--r-project-3:var(--r-purple);
+  --r-project-4:var(--r-idea);--r-project-5:var(--r-green);--r-project-6:var(--r-cyan);
+  --r-category-1:var(--r-blue);--r-category-2:var(--r-idea);--r-category-3:var(--r-purple);--r-category-4:var(--r-green);
+  --r-sleep:var(--r-purple);--r-steps:var(--r-idea);--track:var(--r-track);
+}
+[data-theme="dark"][data-page="recap"]{
+  --r-ink:#f3f4f8;--r-muted:rgba(236,238,246,.74);--r-dim:rgba(236,238,246,.44);
+  --r-soft:rgba(255,255,255,.07);--r-strong:rgba(38,40,58,.92);--r-track:rgba(255,255,255,.12);
+  --r-blue:#3d9bff;--r-rose:#ff5c7c;--r-purple:#8b8aff;--r-body:#c77dff;
+  --r-idea:#ffb340;--r-green:#3ad07a;--r-cyan:#2fd0de;--r-warn:#ff9f40;--r-bad:#ff6b61;
+  --r-unassigned:rgba(236,238,246,.28);--r-shadow:rgba(0,0,0,.25);
+}
+[data-page="recap"] .legend{display:none}
+[data-page="recap"] #board{grid-template-rows:auto;align-items:start}
+[data-page="recap"] .rgrid{grid-column:1/-1;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:auto;gap:16px;align-items:start;min-width:0}
+[data-page="recap"] .rcard{grid-column:span 6;min-width:0;min-height:214px;border-radius:26px;padding:16px 18px;display:flex;flex-direction:column;color:var(--r-ink)}
+[data-page="recap"] #r-done,[data-page="recap"] #r-body{grid-column:span 6;min-height:318px}
+[data-page="recap"] #r-say,[data-page="recap"] #r-auto{grid-column:1/-1;min-width:0}
+[data-page="recap"] #r-done{--acc:var(--r-green)}
+[data-page="recap"] #r-body{--acc:var(--r-body)}
+[data-page="recap"] #r-ideas{--acc:var(--r-idea)}
+[data-page="recap"] #r-screen{--acc:var(--r-purple)}
+[data-page="recap"] #r-auto{--acc:var(--r-purple)}
+[data-page="recap"] .rhd{display:flex;align-items:center;gap:7px;min-height:22px}
+[data-page="recap"] .rhd h2{font-size:13.5px;font-weight:650;letter-spacing:.01em;margin:0;white-space:nowrap}
+[data-page="recap"] .ric{display:grid;place-items:center;width:22px;height:22px;border-radius:7px;color:var(--r-strong);background:var(--acc,var(--r-blue));flex:none}
+[data-page="recap"] .ric .ic{width:13px;height:13px;stroke-width:2.2}
+[data-page="recap"] .meta{margin-left:auto;font-size:12.5px;color:var(--r-dim);white-space:nowrap}
+[data-page="recap"] .cmp{font-size:12.5px;color:var(--r-muted);line-height:1.45}
+[data-page="recap"] .good{color:var(--r-green);font-weight:650}
+[data-page="recap"] .warn{color:var(--r-warn);font-weight:650}
+[data-page="recap"] .v{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin-top:10px}
+[data-page="recap"] .v .num{font-family:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums;font-size:30px;font-weight:600;letter-spacing:-.01em;line-height:1.05}
+[data-page="recap"] .recap-seg{display:flex;gap:2px;padding:4px;border-radius:999px;background:var(--r-soft);margin:0;grid-column:1/-1;justify-self:start}
+[data-page="recap"] .recap-seg button{font-size:13px;font-weight:600;padding:7px 16px;border:0;border-radius:999px;color:var(--r-muted);background:transparent;white-space:nowrap}
+[data-page="recap"] .recap-seg button[aria-pressed="true"]{background:var(--r-strong);color:var(--r-ink);box-shadow:0 1px 4px var(--r-shadow)}
+[data-page="recap"] #r-say{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;padding:12px 18px;border-radius:20px;color:var(--r-muted);font-size:14.5px;line-height:1.55}
+[data-page="recap"] #r-say .by{flex:none;font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--r-purple);padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--r-purple) 12%,transparent)}
+[data-page="recap"] #r-say .say{flex:1;min-width:180px;overflow-wrap:anywhere}
+[data-page="recap"] #r-say small{font-size:11.5px;font-weight:400;color:var(--r-dim);margin:0}
+[data-page="recap"] .say-btn{border:0;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:650;background:color-mix(in srgb,var(--r-purple) 12%,transparent);color:var(--r-purple);cursor:pointer}
+[data-page="recap"] .stack{display:flex;gap:3px;height:12px;margin:14px 0;border-radius:999px;overflow:hidden;flex:none}
+[data-page="recap"] .stack i{display:block;height:100%;background:var(--c)}
+[data-page="recap"] .groups{display:flex;flex-direction:column;gap:6px}
+[data-page="recap"] .g{display:grid;grid-template-columns:10px minmax(92px,max-content) minmax(0,1fr);gap:10px;align-items:center;padding:8px 12px;border-radius:12px;background:var(--r-soft);font-size:13px;min-width:0}
+[data-page="recap"] .sq{width:10px;height:10px;border-radius:3px;background:var(--c)}
+[data-page="recap"] .g b{font-weight:650;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+[data-page="recap"] .g em{font-style:normal;color:var(--r-dim);font-weight:600;margin-left:4px;font-size:12px}
+[data-page="recap"] .g span{color:var(--r-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-page="recap"] #r-done details{margin-top:8px}
+[data-page="recap"] #r-done summary{cursor:pointer;font-size:12.5px;color:var(--r-muted);padding:4px 0}
+[data-page="recap"] #r-done details .groups{margin-top:6px}
+[data-page="recap"] .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:12px;flex:1}
+[data-page="recap"] .mchart{min-width:0}
+[data-page="recap"] .mchart .k{font-size:12.5px;color:var(--r-muted);font-weight:600}
+[data-page="recap"] .mchart .v{margin-top:2px;min-height:58px;align-content:start}
+/* 身体没数据时缩成一行：「做完了什么」占满第一行，身体那一行跟在下面，不留大空白 */
+[data-page="recap"] .rgrid:has(#r-body.empty) #r-done,[data-page="recap"] .rgrid:has(#r-body.empty) #r-body{grid-column:1/-1}
+/* 身体没数据、做完了什么独占一行时，不用为了和身体卡对齐撑高 */
+[data-page="recap"] .rgrid:has(#r-body.empty) #r-done{min-height:0}
+[data-page="recap"] .mchart svg{display:block;width:100%;height:120px;margin-top:12px;color:var(--r-muted)}
+[data-page="recap"] .mchart .avg{stroke:var(--r-dim);stroke-width:1.5;stroke-dasharray:4 4}
+[data-page="recap"] .minis{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+[data-page="recap"] .minis span{flex:1;padding:8px 12px;border-radius:12px;background:var(--r-soft);font-size:12.5px;color:var(--r-muted)}
+[data-page="recap"] .minis b{color:var(--r-ink);font-weight:600}
+[data-page="recap"] .funnel{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+[data-page="recap"] .fl{display:flex;align-items:center;gap:8px;font-size:12.5px;min-width:0}
+[data-page="recap"] .fl i{flex:none;height:24px;border-radius:8px;background:color-mix(in srgb,var(--r-idea) var(--a),transparent);width:var(--w);display:flex;align-items:center;padding-left:10px;font-style:normal;font-weight:700;color:var(--r-ink);font-size:13px}
+[data-page="recap"] .fl span{color:var(--r-muted);white-space:nowrap}
+[data-page="recap"] .left{margin:12px 0 0;font-size:12.5px;color:var(--r-muted)}
+[data-page="recap"] .capped{margin:4px 0 0;font-size:11.5px}
+[data-page="recap"] #r-screen .num{font-size:28px}
+[data-page="recap"] .leg{display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:var(--r-muted)}
+[data-page="recap"] .leg div{display:flex;align-items:center;gap:6px;min-width:0}
+[data-page="recap"] .leg i{width:8px;height:8px;border-radius:2px;background:var(--c);flex:none}
+[data-page="recap"] .leg span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-page="recap"] .leg em{margin-left:auto;font-style:normal;font-variant-numeric:tabular-nums}
+[data-page="recap"] .foot{font-size:12px;color:var(--r-muted);margin:auto 0 0}
+[data-page="recap"] #r-auto{display:flex;align-items:center;gap:22px;min-height:58px;padding:12px 20px;border-radius:20px;font-size:13.5px}
+[data-page="recap"] #r-auto .rhd{flex:none}
+[data-page="recap"] .auto-rules{display:flex;align-items:center;flex-wrap:wrap;gap:8px 22px;min-width:0}
+[data-page="recap"] .auto-rule{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:4px 6px;color:var(--r-muted);font-size:12.5px}
+[data-page="recap"] .auto-rule b{color:var(--r-ink);font-weight:600;white-space:nowrap}
+[data-page="recap"] #r-auto a{margin-left:auto;font-size:12.5px;font-weight:650;color:var(--r-blue);text-decoration:none;white-space:nowrap}
+[data-page="recap"] .rcard.empty{min-height:0;display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px 14px}
+[data-page="recap"] #r-done.empty,[data-page="recap"] #r-body.empty{min-height:0}
+[data-page="recap"] .empty p{margin:0}
+[data-page="recap"] .err{grid-column:1/-1;min-height:0}
+[data-page="recap"] .err p{overflow-wrap:anywhere}
+[data-page="recap"] .notes{padding:10px 14px;border-radius:14px;background:var(--r-soft);font-size:12px;color:var(--r-muted)}
+@media (max-width:1099px){
+  [data-page="recap"] .rgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  [data-page="recap"] .rcard{grid-column:span 1}
+  [data-page="recap"] #r-done,[data-page="recap"] #r-body{grid-column:1/-1}
+  [data-page="recap"] #r-auto{flex-wrap:wrap;gap:12px 18px}
+  [data-page="recap"] .auto-rules{flex:1}
+}
+@media (max-width:734px){
+  [data-page="recap"] .greet{flex-direction:column;align-items:flex-start;gap:14px}
+  [data-page="recap"] .rgrid{grid-template-columns:minmax(0,1fr)}
+  [data-page="recap"] .rcard{grid-column:1/-1;min-height:0}
+  [data-page="recap"] .rcard.empty{min-height:0}
+  [data-page="recap"] .recap-seg button{padding:7px 13px}
+  [data-page="recap"] .pair{gap:12px}
+  [data-page="recap"] .mchart .v .num{font-size:24px}
+  [data-page="recap"] .minis{flex-direction:column}
+  [data-page="recap"] .g{grid-template-columns:10px minmax(0,100px) minmax(0,1fr);gap:8px;padding:8px 10px}
+  [data-page="recap"] #r-auto{gap:12px}
+  [data-page="recap"] .auto-rules{flex-basis:100%;flex-direction:column;align-items:flex-start;gap:8px}
+  [data-page="recap"] #r-auto a{margin-left:0}
+}

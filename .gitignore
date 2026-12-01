@@ -1,0 +1,8 @@
+# 真实数据、缓存和本机配置，不进 Git
+.local/
+.env
+.env.*
+*.log
+.DS_Store
+node_modules/
+dist/

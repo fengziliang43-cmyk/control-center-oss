@@ -1,0 +1,22 @@
+{
+  "tiers": [
+    {
+      "name": "writing-helper",
+      "tier": "core",
+      "note": "帮你写作和修改文字"
+    },
+    {
+      "name": "ppt-maker",
+      "tier": "some",
+      "note": "制作演示文稿"
+    },
+    {
+      "name": "web-search",
+      "tier": "some",
+      "note": "搜索公开资料"
+    }
+  ],
+  "favorites": [
+    "writing-helper"
+  ]
+}

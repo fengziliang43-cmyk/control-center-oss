@@ -1,0 +1,22 @@
+{
+  "name": "control-center",
+  "version": "0.1.0",
+  "private": true,
+  "description": "本机个人中控台：待办、笔记与后台任务，零依赖",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server/server.mjs",
+    "open": "node scripts/launch.mjs",
+    "demo": "node scripts/demo.mjs",
+    "test": "node --test 'tests/**/*.test.mjs'",
+    "app": "zsh scripts/build-mac-app.sh",
+    "app:install": "zsh scripts/install-mac-app.sh",
+    "autoloop:install": "node scripts/install-autoloop.mjs",
+    "autoloop:rules": "node scripts/autoloop-rules.mjs",
+    "privacy": "node scripts/privacy-scan.mjs"
+  },
+  "license": "MIT"
+}

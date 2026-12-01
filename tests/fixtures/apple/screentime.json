@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "generatedAt": "2026-11-02T03:25:00.000Z",
+  "status": "ok",
+  "source": "knowledgeC",
+  "classes": ["mac", "iphone"],
+  "days": [
+    { "date": "2026-10-19", "devices": { "mac": { "seconds": 12000, "night": 0, "categories": { "效率与财务": 7200, "信息与阅读": 3000, "其他": 1800 } } } },
+    { "date": "2026-10-20", "devices": { "mac": { "seconds": 14400, "night": 0, "categories": { "效率与财务": 9000, "社交": 3600, "其他": 1800 } } } },
+    { "date": "2026-10-21", "devices": { "mac": { "seconds": 10800, "night": 300, "categories": { "效率与财务": 6000, "信息与阅读": 3600, "其他": 1200 } } } },
+    { "date": "2026-10-22", "devices": { "mac": { "seconds": 13200, "night": 0, "categories": { "效率与财务": 8400, "信息与阅读": 2400, "其他": 2400 } } } },
+    { "date": "2026-10-23", "devices": { "mac": { "seconds": 9600, "night": 0, "categories": { "效率与财务": 5400, "社交": 2400, "其他": 1800 } } } },
+    { "date": "2026-10-24", "devices": { "mac": { "seconds": 7200, "night": 0, "categories": { "信息与阅读": 3600, "其他": 3600 } } } },
+    { "date": "2026-10-25", "devices": { "mac": { "seconds": 8400, "night": 0, "categories": { "效率与财务": 4800, "社交": 1800, "其他": 1800 } } } },
+    { "date": "2026-10-26", "devices": {
+      "mac": { "seconds": 10800, "night": 0, "categories": { "效率与财务": 6000, "信息与阅读": 3000, "其他": 1800 } },
+      "iphone": { "seconds": 3600, "night": 0, "categories": { "社交": 2400, "其他": 1200 } } } },
+    { "date": "2026-10-28", "devices": { "mac": { "seconds": 12000, "night": 0, "categories": { "效率与财务": 7800, "信息与阅读": 2400, "其他": 1800 } } } },
+    { "date": "2026-10-29", "devices": { "mac": { "seconds": 9000, "night": 0, "categories": { "效率与财务": 5400, "社交": 2400, "其他": 1200 } } } },
+    { "date": "2026-10-30", "devices": { "mac": { "seconds": 15600, "night": 1800, "categories": { "效率与财务": 9600, "信息与阅读": 3600, "其他": 2400 } } } },
+    { "date": "2026-10-31", "devices": { "mac": { "seconds": 7200, "night": 0, "categories": { "效率与财务": 3600, "社交": 1800, "其他": 1800 } } } },
+    { "date": "2026-11-01", "devices": {
+      "mac": { "seconds": 14400, "night": 600, "categories": { "效率与财务": 7200, "信息与阅读": 3600, "社交": 2400, "其他": 1200 } },
+      "iphone": { "seconds": 7200, "night": 1200, "categories": { "社交": 4200, "娱乐": 2400, "其他": 600 } } } },
+    { "date": "2026-11-02", "devices": { "mac": { "seconds": 3600, "night": 0, "categories": { "效率与财务": 3000, "其他": 600 } } } }
+  ]
+}

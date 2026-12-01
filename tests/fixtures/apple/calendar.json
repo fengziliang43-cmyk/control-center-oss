@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "generatedAt": "2026-11-02T03:25:00.000Z",
+  "calendar": {
+    "status": "ok",
+    "events": [
+      { "title": "早会", "allDay": false, "start": "2026-11-01T23:30:00.000Z", "end": "2026-11-02T00:00:00.000Z", "color": "#1BADF8" },
+      { "title": "组会", "allDay": false, "start": "2026-11-02T03:00:00.000Z", "end": "2026-11-02T04:30:00.000Z", "color": "#1BADF8", "location": "示教室" },
+      { "title": "项目评审", "allDay": false, "start": "2026-11-02T06:00:00.000Z", "end": "2026-11-02T09:00:00.000Z", "color": "#34C759" },
+      { "title": "考试周", "allDay": true, "startDay": "2026-11-02", "endDay": "2026-11-04", "color": "#FF2D55" },
+      { "title": "夜车", "allDay": false, "start": "2026-11-02T14:00:00.000Z", "end": "2026-11-03T00:00:00.000Z", "color": "blue" },
+      { "title": "讲座", "allDay": false, "start": "2026-11-03T01:00:00.000Z", "end": "2026-11-03T02:00:00.000Z", "color": "#1BADF8" },
+      { "title": "交材料截止", "allDay": true, "startDay": "2026-11-03", "endDay": "2026-11-03", "color": "#FF9500" },
+      { "title": "昨天的事", "allDay": false, "start": "2026-11-01T02:00:00.000Z", "end": "2026-11-01T03:00:00.000Z", "color": "#1BADF8" },
+      { "title": "下周的事", "allDay": false, "start": "2026-11-05T02:00:00.000Z", "end": "2026-11-05T03:00:00.000Z" }
+    ],
+    "days": [
+      { "date": "2026-10-26", "timed": 2, "allDay": 0, "minutes": 120 },
+      { "date": "2026-10-27", "timed": 3, "allDay": 0, "minutes": 200 },
+      { "date": "2026-10-28", "timed": 1, "allDay": 1, "minutes": 60 },
+      { "date": "2026-10-29", "timed": 0, "allDay": 0, "minutes": 0 },
+      { "date": "2026-10-30", "timed": 4, "allDay": 0, "minutes": 300 },
+      { "date": "2026-10-31", "timed": 0, "allDay": 1, "minutes": 0 },
+      { "date": "2026-11-01", "timed": 2, "allDay": 0, "minutes": 90 },
+      { "date": "2026-11-02", "timed": 4, "allDay": 1, "minutes": 420 },
+      { "date": "2026-11-03", "timed": 2, "allDay": 2, "minutes": 540 },
+      { "date": "2026-11-04", "timed": 0, "allDay": 1, "minutes": 0 },
+      { "date": "2026-11-05", "timed": 1, "allDay": 0, "minutes": 60 },
+      { "date": "2026-11-06", "timed": 0, "allDay": 0, "minutes": 0 },
+      { "date": "2026-11-07", "timed": 2, "allDay": 0, "minutes": 150 },
+      { "date": "2026-11-08", "timed": 0, "allDay": 0, "minutes": 0 }
+    ]
+  },
+  "reminders": {
+    "status": "ok",
+    "items": [
+      { "title": "复习笔记", "due": "2026-11-02T12:00:00.000Z", "color": "#007AFF" },
+      { "title": "缴费", "dueDay": "2026-10-30", "color": "#FF9500" },
+      { "title": "交周报", "due": "2026-11-01T10:00:00.000Z", "color": "#FF9500" },
+      { "title": "取快递", "dueDay": "2026-11-02", "color": "#007AFF" },
+      { "title": "早上打卡", "due": "2026-11-02T01:00:00.000Z", "color": "#007AFF" },
+      { "title": "带充电器", "due": "2026-11-03T00:30:00.000Z", "color": "#007AFF" },
+      { "title": "交报销单", "dueDay": "2026-11-03", "color": "#FF9500" },
+      { "title": "下周的事", "dueDay": "2026-11-05", "color": "#FF9500" }
+    ],
+    "open": 12,
+    "doneToday": 2
+  }
+}

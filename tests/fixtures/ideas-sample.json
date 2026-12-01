@@ -1,0 +1,18 @@
+[
+  {
+    "id": "demo-1",
+    "text": "示例灵感：把周报模板做成一键生成",
+    "createdAt": "2026-11-02T02:00:00.000Z",
+    "source": "feishu",
+    "status": "pending",
+    "auto": { "state": "ask", "askWhy": "示例：可能改主线，要你定", "at": "2026-11-02T02:00:30.000Z" },
+    "suggestion": { "kind": "todo", "title": "示例：周报一键生成", "body": "先列出周报里固定的三块", "tier": "顺手小事", "reason": "示例理由", "project": "中控台", "report": "", "at": "2026-11-02T02:00:30.000Z" }
+  },
+  {
+    "id": "demo-2",
+    "text": "示例灵感：想到一个关于睡眠和学习效率的观察",
+    "createdAt": "2026-11-01T12:00:00.000Z",
+    "source": "mac",
+    "status": "pending"
+  }
+]

@@ -1,0 +1,33 @@
+.ag-sec{margin-top:18px}
+.ag-k{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;font-size:12.5px;font-weight:700;color:var(--ink-2);margin-bottom:8px}
+.ag-k small{font-size:12px;font-weight:500;color:var(--ink-3)}
+.ag-day,.ag-dates{display:flex;flex-direction:column;gap:6px}
+.ag-block{display:grid;grid-template-columns:96px minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 12px;border-radius:14px;background:var(--fill-strong);font-size:13.5px}
+.ag-block time{font-family:var(--round);font-size:12.5px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.ag-block>b{font-weight:600;overflow-wrap:anywhere}
+.ag-src{font-size:11.5px;font-weight:650;padding:2px 8px;border-radius:999px;background:var(--track);color:var(--ink-2);white-space:nowrap}
+.ag-todo .ag-src{background:color-mix(in srgb,var(--rose) 14%,transparent);color:var(--rose)}
+.ag-past{opacity:.5}
+.ag-gap{background:transparent;border:1.5px dashed var(--track);color:var(--ink-3)}
+.ag-gap b{font-weight:600;color:var(--ink-2)}
+.ag-now{background:transparent;padding:0 12px;grid-template-columns:96px minmax(0,1fr);color:var(--rose);font-size:12px;font-weight:700}
+.ag-now i{height:2px;background:var(--rose);border-radius:2px}
+.ag-chips{display:flex;flex-wrap:wrap;gap:6px}
+.ag-chip{border:0;border-radius:999px;background:var(--fill-strong);color:var(--ink);font-size:13px;font-weight:600;padding:6px 12px;cursor:pointer;text-align:left;overflow-wrap:anywhere}
+.ag-chip small{font-size:11.5px;font-weight:600;color:var(--warn);margin-left:4px}
+.ag-chip:focus-visible{outline:2px solid var(--job);outline-offset:3px}
+.ag-date{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;align-items:start;padding:9px 12px;border-radius:14px;background:var(--fill-soft);font-size:13px}
+.ag-date-btn{border:0;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit;background:var(--fill-strong)}
+.ag-date-btn:hover{background:var(--track)}
+.ag-date-btn:focus-visible{outline:2px solid var(--job);outline-offset:3px}
+.ag-dd b{display:block;font-family:var(--round);font-size:14px;font-weight:700}
+.ag-dd span{font-size:11.5px;color:var(--ink-3)}
+.ag-what{min-width:0;overflow-wrap:anywhere}
+.ag-what>b{font-weight:650}
+.ag-what p{color:var(--ink-2);font-size:12.5px;margin-top:2px;line-height:1.45}
+.ag-watch{font-size:11px;font-weight:650;color:var(--ink-3);margin-left:6px}
+.ag-overdue{color:var(--warn)}
+@media(max-width:734px){
+  .ag-block{gap:6px;padding:9px 10px}
+  .ag-src{padding:2px 6px}
+}

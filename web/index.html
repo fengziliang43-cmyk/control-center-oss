@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#cfe0ff">
+<title>中控台</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="css/side.css">
+<link rel="stylesheet" href="css/local.css">
+<link rel="stylesheet" href="css/recap.css">
+<link rel="stylesheet" href="css/today.css">
+<link rel="stylesheet" href="css/agenda.css">
+</head>
+<body>
+
+<div class="bg" aria-hidden="true"><i class="sun"></i><i class="o1"></i><i class="o2"></i><i class="o3"></i><i class="cl c1"></i><i class="cl c2"></i><i class="cl c3"></i><i class="stars"></i><i class="grain"></i></div>
+
+<header class="top">
+  <span class="brand"><span class="mark"></span>中控台</span>
+  <nav class="tabs glass" aria-label="模块">
+    <a href="#overview" data-view="overview" aria-current="page">今天</a>
+    <a href="#body" data-view="body">身体</a>
+    <a href="#recap" data-view="recap">回顾</a>
+  </nav>
+  <div class="tools">
+    <button class="pill glass sys" id="sysPill" data-view="local" aria-label="后台：正在读取…"><i class="dot"></i><span class="sys-k">后台</span><span class="sys-v"></span></button>
+    <button class="pill round glass" id="themeBtn" aria-label="切换浅色或夜间外观"></button>
+    <button class="pill blue cap-btn" data-act="capture"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>记灵感</button>
+  </div>
+</header>
+
+<main class="page">
+  <section class="greet">
+    <div class="gl">
+      <p class="gdate" id="greetDate" hidden></p>
+      <h1 id="greetTitle">中控台</h1>
+      <p class="brief" id="brief">正在读取…</p>
+    </div>
+    <div class="gtools" id="greetTools"></div>
+  </section>
+
+  <div class="board" id="board"></div>
+  <div class="notes" id="notes"></div>
+</main>
+
+<div class="dock">
+  <nav class="glass" aria-label="手机导航">
+    <button aria-current="page" data-view="overview"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="12" y="3" width="7" height="7" rx="2"/><rect x="3" y="12" width="7" height="7" rx="2"/><rect x="12" y="12" width="7" height="7" rx="2"/></svg>今天</button>
+    <button data-view="body"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M11 18.5s-7-4.3-7-9.5A4 4 0 0 1 11 6.6 4 4 0 0 1 18 9c0 5.2-7 9.5-7 9.5z"/></svg>身体</button>
+    <button data-view="recap"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.4 11.6A6.7 6.7 0 1 0 6.3 6.3"/><path d="M4.2 3.9v3.2h3.2"/><path d="M11 7.6V11l2.4 1.6"/></svg>回顾</button>
+  </nav>
+  <button class="plus glass" data-act="capture" aria-label="记灵感"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+</div>
+
+<div class="side-scrim" id="sideScrim" hidden></div>
+<aside class="side glass" id="side" role="dialog" aria-modal="true" aria-label="事项" hidden>
+  <header class="side-hd">
+    <h2>事项</h2>
+    <nav class="seg3" aria-label="事项分段">
+      <button type="button" data-panel="todo">待办 <b id="sideNTodo"></b></button>
+      <button type="button" data-panel="ideas">灵感 <b id="sideNIdeas"></b></button>
+      <button type="button" data-panel="projects">项目 <b id="sideNProjects"></b></button>
+    </nav>
+    <button type="button" class="x" data-act="panel-close" aria-label="关上"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
+  </header>
+  <div class="side-body" id="sideBody"></div>
+</aside>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet glass" id="sheet" role="dialog" aria-modal="true" hidden>
+  <button class="x" id="sheetClose" aria-label="关闭"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
+  <div id="sheetBody"></div>
+</div>
+<div class="toast glass" id="toast" role="status" aria-live="polite"></div>
+<div class="tip" id="tip" hidden></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

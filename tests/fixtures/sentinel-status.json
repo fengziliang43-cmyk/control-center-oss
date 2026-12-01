@@ -1,0 +1,122 @@
+{
+  "generatedAt": "2026-11-22T08:00:00.000Z",
+  "summary": {
+    "running": 2,
+    "waiting": 1,
+    "quiet": 0,
+    "backgroundProcesses": 0,
+    "automations": 0
+  },
+  "activeTasks": [
+    {
+      "id": "demo-1",
+      "source": "codex",
+      "title": "整理周报",
+      "project": "示例项目",
+      "state": "running",
+      "freshness": "live",
+      "activity": "演示任务",
+      "startedAt": "2026-11-22T08:00:00.000Z",
+      "updatedAt": "2026-11-22T08:00:00.000Z",
+      "elapsedSeconds": 60,
+      "loaded": true
+    },
+    {
+      "id": "demo-2",
+      "source": "claude",
+      "title": "跑测试",
+      "project": "示例项目",
+      "state": "running",
+      "freshness": "live",
+      "activity": "演示任务",
+      "startedAt": "2026-11-22T08:00:00.000Z",
+      "updatedAt": "2026-11-22T08:00:00.000Z",
+      "elapsedSeconds": 60,
+      "loaded": true
+    },
+    {
+      "id": "demo-3",
+      "source": "antigravity",
+      "title": "写文档",
+      "project": "示例项目",
+      "state": "waiting",
+      "freshness": "settled",
+      "activity": "演示任务",
+      "startedAt": "2026-11-22T08:00:00.000Z",
+      "updatedAt": "2026-11-22T08:00:00.000Z",
+      "elapsedSeconds": 60,
+      "loaded": false
+    }
+  ],
+  "recentTasks": [
+    {
+      "id": "demo-4",
+      "source": "codex",
+      "title": "整理笔记",
+      "project": "示例项目",
+      "state": "completed",
+      "freshness": "settled",
+      "activity": "演示任务",
+      "startedAt": "2026-11-22T08:00:00.000Z",
+      "updatedAt": "2026-11-22T08:00:00.000Z",
+      "elapsedSeconds": 60,
+      "loaded": false
+    }
+  ],
+  "backgroundProcesses": [],
+  "automations": [],
+  "storage": {
+    "available": true,
+    "generatedAt": "2026-11-22T08:00:00.000Z",
+    "diskName": "示例磁盘",
+    "mountPoint": "/",
+    "totalBytes": 500000000000,
+    "usedBytes": 300000000000,
+    "freeBytes": 200000000000,
+    "usedPercent": 60,
+    "scanState": "ready",
+    "scanGeneratedAt": "2026-11-22T08:00:00.000Z",
+    "scanStartedAt": null,
+    "scanSeconds": 12,
+    "scanItemCount": 2,
+    "deniedCount": 0,
+    "tierBytes": {
+      "green": 2000000000,
+      "yellow": 1000000000,
+      "red": 0,
+      "identified": 3000000000,
+      "systemOther": 297000000000
+    },
+    "topItems": [
+      {
+        "id": "demo-cache",
+        "name": "示例缓存",
+        "displayPath": "~/Library/Caches/demo",
+        "sizeBytes": 2000000000,
+        "tier": "green",
+        "category": "应用缓存",
+        "note": "只读示例。"
+      },
+      {
+        "id": "demo-docs",
+        "name": "示例文档",
+        "displayPath": "~/Documents/demo",
+        "sizeBytes": 1000000000,
+        "tier": "yellow",
+        "category": "用户文件",
+        "note": "只读示例。"
+      }
+    ],
+    "source": "演示假数据",
+    "scope": "只读演示",
+    "error": null
+  },
+  "health": {
+    "codexApp": true,
+    "codexRecords": true,
+    "processScan": true,
+    "automationRegistry": true,
+    "storageSnapshot": true
+  },
+  "privacy": "演示假数据，不读取本机磁盘和任务。"
+}
