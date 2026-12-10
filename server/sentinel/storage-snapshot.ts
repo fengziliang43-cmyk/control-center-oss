@@ -10,6 +10,7 @@ import {
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { config } from "../config.mjs";
 
 export type StorageTier = "green" | "yellow" | "red";
 
@@ -71,9 +72,9 @@ type ActiveScan = {
 };
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-// 中控台工程根目录（server/sentinel/ 往上两级）；扫描缓存写进它的 .local/
-const DASHBOARD_ROOT = resolve(HERE, "..", "..");
-const LOCAL_ROOT = join(DASHBOARD_ROOT, ".local");
+// 扫描缓存写进 config.localDir；非默认 .local（隔离/测试）不跑宿主磁盘扫描
+const LOCAL_ROOT = config.localDir;
+const ISOLATED = !config.localIsDefault && !process.env.CC_SENTINEL_FIXTURE;
 const SCAN_CACHE = join(LOCAL_ROOT, "storage-scan.json");
 const SCAN_PENDING = join(LOCAL_ROOT, "storage-scan.pending.json");
 const STORAGE_VOLUME = "/System/Volumes/Data";
@@ -162,7 +163,7 @@ function readDiskUsage(): NonNullable<typeof diskCache>["value"] {
 }
 
 function readRawScan(): RawScan | null {
-  if (!existsSync(SCAN_CACHE)) return null;
+  if (ISOLATED || !existsSync(SCAN_CACHE)) return null;
   try {
     const parsed = JSON.parse(readFileSync(SCAN_CACHE, "utf8")) as RawScan;
     const record = asRecord(parsed);
@@ -295,7 +296,7 @@ export function getStorageSnapshot(): StorageSnapshot {
   const red = items.filter((item) => item.tier === "red").reduce((sum, item) => sum + item.sizeBytes, 0);
   const identified = green + yellow + red;
   const scanGeneratedAt = scanTimestamp(raw);
-  const scanState: StorageSnapshot["scanState"] = !existsSync(STORAGE_SCAN_SCRIPT)
+  const scanState: StorageSnapshot["scanState"] = (ISOLATED || !existsSync(STORAGE_SCAN_SCRIPT))
     ? "unavailable"
     : activeScan
       ? "running"
@@ -304,7 +305,7 @@ export function getStorageSnapshot(): StorageSnapshot {
         : lastScanError
           ? "error"
           : "never";
-  const error = disk.error ?? lastScanError ?? (scanState === "unavailable" ? "没装存储分析工具" : null);
+  const error = disk.error ?? lastScanError ?? (!ISOLATED && scanState === "unavailable" ? "没装存储分析工具" : null);
 
   return {
     ...disk,
@@ -348,6 +349,7 @@ function finishScan(code: number | null, stderr: string): void {
 }
 
 export function startStorageScan(): StorageSnapshot {
+  if (ISOLATED) throw new Error("隔离模式下不运行宿主磁盘扫描");
   if (activeScan) return getStorageSnapshot();
   if (process.platform !== "darwin") throw new Error("当前总控台只在这台 Mac 上启用存储扫描");
   if (!existsSync(STORAGE_SCAN_SCRIPT)) throw new Error("没装存储分析工具");

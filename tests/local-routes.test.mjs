@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { CARD_TEXT_MARK, OWNER_KEY, localScenario, writeScenario } from './fixtures/local-fixture.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const base = 'http://127.0.0.1:4886';
+const base = 'http://127.0.0.1:14886';
 const dir = mkdtempSync(path.join(tmpdir(), 'cc-local-routes-'));
 const now = Date.now();
 const { state } = localScenario(now);
@@ -39,13 +39,13 @@ before(async () => {
   });
   await new Promise((resolve, reject) => {
     fake.once('error', reject);
-    fake.listen(4887, '127.0.0.1', resolve);
+    fake.listen(14887, '127.0.0.1', resolve);
   });
   server = spawn(process.execPath, [path.join(root, 'server', 'server.mjs')], {
     env: {
-      ...process.env, CC_PORT: '4886', CC_LOCAL: scenario.localDir, CC_TODO: todo, CC_VAULT: dir,
+      ...process.env, CC_PORT: '14886', CC_LOCAL: scenario.localDir, CC_TODO: todo, CC_VAULT: dir,
       CC_FEISHU: '0', CC_AUTO_SORT: '0', CC_DEEPSEEK_KEY: '', CC_QUANT_SITE: 'http://127.0.0.1:9',
-      CC_AUTOLOOP_URL: 'http://127.0.0.1:4887', CC_AUTOLOOP_OWNER_KEY: OWNER_KEY,
+      CC_AUTOLOOP_URL: 'http://127.0.0.1:14887', CC_AUTOLOOP_OWNER_KEY: OWNER_KEY,
       CC_AUTOLOOP_HOME: autoloopDir,
     },
     stdio: 'ignore',
@@ -102,7 +102,7 @@ test('引擎返回 503：显示没回应', async () => {
 
 test('非本机 Host 被拒绝', async () => {
   const status = await new Promise((resolve, reject) => {
-    const req = http.request({ host: '127.0.0.1', port: 4886, path: '/api/local', headers: { host: 'evil.example' } }, res => {
+    const req = http.request({ host: '127.0.0.1', port: 14886, path: '/api/local', headers: { host: 'evil.example' } }, res => {
       res.resume();
       res.on('end', () => resolve(res.statusCode));
     });

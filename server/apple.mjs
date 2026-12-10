@@ -9,7 +9,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { config } from './config.mjs';
-import { absorbHealth } from './health-history.mjs';
+import { absorbHealth, readHealthHistory } from './health-history.mjs';
 import { healthSummary, healthView, parseHealthExport } from './lib/health.mjs';
 import { calendarSummary, calendarView, parseCalendar } from './lib/calendar.mjs';
 import { parseScreenTime, screentimeSummary, screentimeView } from './lib/screentime.mjs';
@@ -35,19 +35,50 @@ async function helperStatus() {
 }
 
 export async function readHealth(now = Date.now()) {
-  let text;
-  try {
-    text = await readSmall('health.txt');
-  } catch (err) {
-    if (err.code !== 'ENOENT') return { status: 'error', message: '读不到健康导出' };
+  const files = ['health.txt', 'health-icloud.txt'];
+  const texts = [];
+  let readErr = null;
+  for (const name of files) {
+    try {
+      texts.push(await readSmall(name));
+    } catch (err) {
+      if (err.code !== 'ENOENT' && !readErr) readErr = err;
+    }
+  }
+  const history = await readHealthHistory().catch(() => null);
+  if (!texts.length) {
+    if (history) {
+      const warning = readErr ? '最新健康导出太大或暂时读不到，仍显示历史数据' : undefined;
+      return { status: 'ok', ...healthView(history, now), ...(warning ? { warning } : {}) };
+    }
+    if (readErr) return { status: 'error', message: '读不到健康导出' };
     const s = await helperStatus();
     return { status: 'none', helperRanAt: typeof s?.generatedAt === 'string' ? s.generatedAt : null, source: typeof s?.health === 'string' ? s.health : null };
   }
-  try {
-    return { status: 'ok', ...healthView(await absorbHealth(parseHealthExport(text)), now) };
-  } catch (err) {
-    return { status: 'bad', code: err.code || 'ERROR', message: err.code ? err.message : '健康导出的格式不对' };
+
+  let merged = null;
+  let badErr = null;
+  for (const text of texts) {
+    try {
+      merged = await absorbHealth(parseHealthExport(text));
+    } catch (err) {
+      if (!badErr) badErr = err;
+    }
   }
+  if (merged) {
+    const warning = badErr
+      ? `最新一次健康导出格式不对（${badErr.code ? badErr.message : '格式不对'}），已继续显示有效历史数据`
+      : undefined;
+    return { status: 'ok', ...healthView(merged, now), ...(warning ? { warning } : {}) };
+  }
+  if (history) {
+    return {
+      status: 'ok',
+      ...healthView(history, now),
+      warning: `最新一次健康导出格式不对（${badErr?.code ? badErr.message : '格式不对'}），已回退显示历史数据`,
+    };
+  }
+  return { status: 'bad', code: badErr?.code || 'ERROR', message: badErr?.code ? badErr.message : '健康导出的格式不对' };
 }
 
 export async function readCalendar(now = Date.now()) {
@@ -58,7 +89,7 @@ export async function readCalendar(now = Date.now()) {
     return err.code === 'ENOENT' ? { status: 'none' } : { status: 'error', message: '读不到日历数据' };
   }
   try {
-    return { status: 'ok', ...calendarView(parseCalendar(JSON.parse(text)), now) };
+    return { status: 'ok', ...calendarView(parseCalendar(JSON.parse(text)), now, config.timeZone) };
   } catch (err) {
     return { status: 'bad', message: err.code === 'BAD_DATA' ? err.message : '数据助手写的日历文件格式不对' };
   }

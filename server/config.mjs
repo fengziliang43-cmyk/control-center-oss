@@ -38,7 +38,7 @@ export function readFeishuCreds() {
 
 const expandHome = value => value === '~' ? os.homedir() : value.startsWith('~/') ? path.join(os.homedir(), value.slice(2)) : value;
 const todoPath = expandHome(process.env.CC_TODO || '~/Documents/TODO.md');
-const localDir = expandHome(process.env.CC_LOCAL || path.join(root, '.local'));
+const localDir = path.resolve(expandHome(process.env.CC_LOCAL || path.join(root, '.local')));
 const localIsDefault = path.resolve(localDir) === path.join(root, '.local');
 
 export const config = {
@@ -64,6 +64,7 @@ export const config = {
   geoBase: (process.env.CC_GEO_BASE || 'https://geocoding-api.open-meteo.com').replace(/\/+$/, ''),
   // DeepSeek：分拣灵感和翻译白话；测试时 CC_DEEPSEEK_KEY 设了（哪怕空串）就不碰钥匙串
   deepseekBase: process.env.CC_DEEPSEEK_BASE || 'https://api.deepseek.com',
+  deepseekModel: process.env.CC_DEEPSEEK_MODEL || 'deepseek-v4-pro',
   deepseekCapYuan: Number(process.env.CC_DEEPSEEK_CAP || 30),
   readDeepseekKey,
   // 新灵感自动交给 DeepSeek 分拣；CC_AUTO_SORT=0 关掉（不测它的用例都关）

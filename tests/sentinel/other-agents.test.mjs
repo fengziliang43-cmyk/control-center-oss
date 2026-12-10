@@ -1,5 +1,6 @@
-import test from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -131,9 +132,20 @@ test('中控台常驻进程识别', () => {
   assert.equal(procs[2].label, '中控台应用窗口');
 });
 
-test('目录不存在时返回空', () => {
+test('目录不存在时返回空，隔离模式下不扫描默认宿主对话目录', () => {
   assert.deepEqual(scanClaudeTasks(Date.now(), '/nonexistent/x'), []);
   assert.deepEqual(scanAntigravityTasks(Date.now(), '/nonexistent/y'), []);
   assert.deepEqual(scanControlCenterTasks(Date.now(), '/nonexistent/z.db'), []);
   assert.deepEqual(scanControlCenterAutomations('/nonexistent/a.db', '/nonexistent/b.json'), []);
+
+  const isolated = mkdtempSync(join(tmpdir(), 'cc-isolated-'));
+  const probe = spawnSync(process.execPath, [
+    '--input-type=module',
+    '-e',
+    `import assert from 'node:assert/strict';
+     import { scanClaudeTasks, scanAntigravityTasks } from './server/sentinel/other-agents.ts';
+     assert.deepEqual(scanClaudeTasks(Date.now()), []);
+     assert.deepEqual(scanAntigravityTasks(Date.now()), []);`,
+  ], { env: { ...process.env, CC_LOCAL: isolated }, encoding: 'utf8' });
+  assert.equal(probe.status, 0, probe.stderr);
 });

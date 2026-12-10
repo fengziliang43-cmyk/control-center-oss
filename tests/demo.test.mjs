@@ -6,7 +6,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = 4890;
+const PORT = 14890;
 const base = `http://127.0.0.1:${PORT}`;
 let child;
 
@@ -41,6 +41,9 @@ test('demo 接口：使用假数据、不连真实服务', async () => {
   const overviewRes = await fetch(`${base}/api/overview`);
   assert.equal(overviewRes.status, 200);
   const overview = await overviewRes.json();
+  assert.equal(overview.demo, true);
+  assert.equal(overview.apple.health.stale, false);
+  assert.equal(overview.apple.calendar.stale, false);
   assert.ok(overview.todo.items.some(i => i.title === '示例主线 A'));
   assert.equal(overview.ideas.length, 2);
   assert.ok(!overview.vaultDir.startsWith(path.join(os.homedir(), 'Documents')));

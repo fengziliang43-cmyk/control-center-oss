@@ -65,11 +65,15 @@ export async function sendIdeaCard(ideaId) {
 export async function listIdeasOnFeishu() {
   const ideas = await readJson(IDEAS, []);
   const mine = ideas.filter(askable), onMac = ideas.filter(i => i.source !== 'feishu' && i.auto?.state === 'ask');
+  const blocked = ideas.filter(i => i.source === 'feishu' && i.auto?.state === 'ask' && !i.suggestion).length;
+  const failed = ideas.filter(i => i.source === 'feishu' && i.auto?.state === 'failed').length;
   let sent = 0;
   for (const i of mine.slice(0, MAX_CARDS)) if (await sendIdeaCard(i.id).catch(() => false)) sent += 1;
   const parts = [];
   if (mine.length) parts.push(sent === mine.length ? `有 ${sent} 条等你定，卡片发在下面了。` : `有 ${mine.length} 条等你定，这次发了 ${sent} 条，点完再发一次「灵感」。`);
-  else parts.push('飞书上记的灵感都处理完了。');
+  else if (!failed && !blocked) parts.push('飞书上记的灵感都处理完了。');
+  if (blocked) parts.push(`另有 ${blocked} 条涉及敏感内容未发给 DeepSeek，留在 Mac 收件箱等你定。`);
+  if (failed) parts.push(`另有 ${failed} 条自动分拣没成功，留在 Mac 收件箱里。`);
   if (onMac.length) parts.push(`Mac 上记的还有 ${onMac.length} 条等你定，回 Mac 看。`);
   return parts.join('\n');
 }
@@ -79,7 +83,6 @@ async function carryOut(a, choice) {
   if (!idea || idea.auto?.state !== 'ask' || idea.suggestion?.at !== a.plan.suggestionAt) return 'moved';
   if (choice === 'add') {
     await applyCardEdit({ op: 'add', ...a.plan.add, ideaId: a.ideaId });
-    await noteAdded(idea).catch(() => {});
   } else if (choice === 'note') {
     await applyCardEdit({ op: 'note', ...a.plan.note, ideaId: a.ideaId });
   } else if (choice === 'drop') {

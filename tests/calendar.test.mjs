@@ -202,3 +202,20 @@ test('数据助手的快照是昨天读的（窗口关了一夜）：「今天�
   assert.deepEqual(s.metrics.find(m => m.label === '过去 7 天每天日程').series, [3, 2, 0, 4, 1, 2, 5]);
   assert.ok(!s.metrics.some(m => m.label === '未来 7 天每天日程'));
 });
+
+test('calendarView 支持传入指定 IANA 时区按该时区分天与格式化时间', () => {
+  const cal = parseCalendar({
+    version: 1,
+    generatedAt: '2026-11-02T03:25:00.000Z',
+    calendar: {
+      status: 'ok',
+      days: [],
+      events: [{ title: '晚间会议', allDay: false, start: '2026-11-02T03:00:00.000Z', end: '2026-11-02T04:00:00.000Z' }],
+    },
+    reminders: { status: 'ok', items: [], open: 0, doneToday: 0 },
+  });
+  const chicago = calendarView(cal, Date.parse('2026-11-02T03:30:00.000Z'), 'America/Chicago');
+  assert.equal(chicago.today, '2026-11-01');
+  assert.equal(chicago.calendar.today[0].title, '晚间会议');
+  assert.equal(chicago.calendar.today[0].time, '21:00–22:00');
+});

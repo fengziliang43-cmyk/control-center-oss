@@ -14,7 +14,7 @@ import { FRAME_CONTROL, FRAME_DATA, headerOf } from '../server/lib/feishu-frame.
 import { createFakeFeishu } from './fixtures/fake-feishu.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = 4895; // 别和其他测试撞端口：4896–4899 已经有人用
+const PORT = 14895; // 别和其他测试撞端口：14896–14899 已经有人用
 const base = `http://127.0.0.1:${PORT}`;
 const dir = mkdtempSync(path.join(tmpdir(), 'control-center-feishu-'));
 const LOCAL = path.join(dir, '.local');
@@ -33,6 +33,21 @@ const HEALTH_EXPORT = [
 ].join('\n');
 const REAL_HUB = process.env.CC_TEST_AUTOLOOP_HOME || null;
 let hub, server, second;
+const serverLogs = [];
+function collectLogs(child, tag) {
+  const push = chunk => {
+    for (const line of String(chunk).split('\n')) {
+      if (line.trim()) {
+        serverLogs.push(`[${tag}] ${line}`);
+        if (serverLogs.length > 30) serverLogs.shift();
+      }
+    }
+  };
+  child.stdout?.on('data', push);
+  child.stderr?.on('data', push);
+  child.on('exit', (code, sig) => serverLogs.push(`[${tag}] exited code=${code} sig=${sig}`));
+  return child;
+}
 
 // 假引擎：收事件、给卡片、收回答，状态变化照 docs/protocol.md「通道」一节
 const HUB_KEYS = { channel: 'k-channel', source: 'k-source' };
@@ -100,7 +115,8 @@ async function waitFor(check, what, ms = 5000) {
     if (v) return v;
     await pause(50);
   }
-  throw new Error(`等不到：${what}`);
+  const tail = serverLogs.length ? `\n子进程日志：\n${serverLogs.join('\n')}` : '';
+  throw new Error(`等不到：${what}${tail}`);
 }
 
 before(async () => {
@@ -116,7 +132,7 @@ before(async () => {
   mkdirSync(LOCAL, { recursive: true });
   writeFileSync(path.join(LOCAL, 'feishu.json'), JSON.stringify({ owner: OWNER, chatId: CHAT, lastTime: Date.now() - 7_200_000, seen: [] }));
   copyFileSync(path.join(root, 'tests', 'fixtures', 'todo-sample.md'), path.join(dir, 'TODO.md'));
-  server = spawn(process.execPath, [path.join(root, 'server', 'server.mjs')], {
+  server = collectLogs(spawn(process.execPath, [path.join(root, 'server', 'server.mjs')], {
     env: {
       ...process.env, CC_PORT: String(PORT), CC_LOCAL: LOCAL, CC_TODO: path.join(dir, 'TODO.md'), CC_VAULT: dir, CC_DEEPSEEK_KEY: '',
       CC_APPLE: path.join(dir, 'apple'),
@@ -125,8 +141,8 @@ before(async () => {
         ? { CC_AUTOLOOP_HOME: REAL_HUB }
         : { CC_AUTOLOOP_URL: `http://127.0.0.1:${hub.address().port}`, CC_AUTOLOOP_CHANNEL_KEY: HUB_KEYS.channel, CC_AUTOLOOP_SOURCE_KEY: HUB_KEYS.source }),
     },
-    stdio: 'ignore',
-  });
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }), 'main');
   await waitFor(() => feishu.connected, '中控台连上假飞书的长连接');
 });
 
@@ -313,14 +329,14 @@ test('状态接口：配好了、连上了、认了主人；回应里没有 App 
 
 test('同一个 .local 再起一份服务：看到锁就不连飞书，免得抢走消息', async () => {
   const before = feishu.upgrades;
-  const SECOND = 4889;
-  second = spawn(process.execPath, [path.join(root, 'server', 'server.mjs')], {
+  const SECOND = 14889;
+  second = collectLogs(spawn(process.execPath, [path.join(root, 'server', 'server.mjs')], {
     env: {
       ...process.env, CC_PORT: String(SECOND), CC_LOCAL: LOCAL, CC_TODO: path.join(dir, 'TODO.md'), CC_VAULT: dir, CC_DEEPSEEK_KEY: '', CC_AUTO_SORT: '0',
       CC_FEISHU_BASE: feishu.url, CC_FEISHU_APP_ID: APP.id, CC_FEISHU_APP_SECRET: APP.secret,
     },
-    stdio: 'ignore',
-  });
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }), 'second');
   const s = await waitFor(async () => {
     const res = await fetch(`http://127.0.0.1:${SECOND}/api/feishu/status`).catch(() => null);
     return res?.ok ? res.json() : null;

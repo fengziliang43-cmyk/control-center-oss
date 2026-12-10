@@ -11,10 +11,11 @@
 // 自检：环境变量 CC_APP_CHECK=1 时自动走一遍「打开 → 关窗 → 像点程序坞一样重开 → 退出」，每步打印一行 CHECK；
 // CC_APP_SHOT 给出网页截图的保存路径。
 import AppKit
+import CryptoKit
 import ServiceManagement
 import WebKit
 
-let port = 4800
+let port = Int(ProcessInfo.processInfo.environment["CC_PORT"] ?? "") ?? 4800
 let home = URL(string: "http://127.0.0.1:\(port)/")!
 
 // 标题栏那一条：网页铺到了它下面，这里替网页接住拖动和双击（双击按系统设置缩放或最小化）
@@ -41,12 +42,34 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
     var retried = false
     var launchedAtLogin = false
     var pendingHash = ""
+    let env = ProcessInfo.processInfo.environment
     let root = URL(fileURLWithPath: Bundle.main.object(forInfoDictionaryKey: "CCProjectRoot") as? String ?? "", isDirectory: true)
     let check = ProcessInfo.processInfo.environment["CC_APP_CHECK"] == "1"
     var checkStep = 0
+    var portConflict = false
+    var portConflictInfo = ""
     let helper = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/local.control-center/中控台数据助手.app")
     var appleTimer: Timer?
+
+    var localDirPath: String {
+        if let custom = env["CC_LOCAL"], !custom.isEmpty {
+            let expanded = (custom as NSString).expandingTildeInPath
+            return URL(fileURLWithPath: expanded).standardizedFileURL.path
+        }
+        return root.standardizedFileURL.appendingPathComponent(".local").path
+    }
+    var instanceId: String {
+        let raw = "\(root.standardizedFileURL.path)\0\(localDirPath)"
+        let digest = SHA256.hash(data: Data(raw.utf8))
+        return digest.map { String(format: "%02x", $0) }.joined().prefix(12).lowercased()
+    }
+    var logFile: URL {
+        if let dir = env["CC_LOG_DIR"], !dir.isEmpty {
+            return URL(fileURLWithPath: dir, isDirectory: true).appendingPathComponent("server.log")
+        }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/中控台/server.log")
+    }
 
     func applicationWillFinishLaunching(_ note: Notification) {
         let e = NSAppleEventManager.shared().currentAppleEvent
@@ -155,9 +178,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
         Task {
             defer { starting = false }
             if await isUp() { return loadHome() }
+            if portConflict { return showStatus(portConflictInfo) }
             if server?.isRunning != true {
                 guard let node = findNode() else {
-                    return showStatus("找不到能用的 Node（要 22.18 以上）。请检查中控台日志。")
+                    return showStatus("找不到能用的 Node（要 24 以上）。请检查中控台日志。")
                 }
                 launch(node)
             }
@@ -167,38 +191,73 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
                 try? await Task.sleep(nanoseconds: 250_000_000)
                 waited += 1
                 if await isUp() { return loadHome() }
+                if portConflict { return showStatus(portConflictInfo) }
                 if waited == 8 { showStatus("正在启动中控台服务…第一次打开时，macOS 会问能不能访问「文稿」和「桌面」文件夹，请点「允许」。") }
             }
             if await isUp() { return loadHome() }
+            if portConflict { return showStatus(portConflictInfo) }
             showStatus(failureText())
         }
     }
 
-    let logFile = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/中控台/server.log")
     func failureText() -> String {
         let log = (try? String(contentsOf: logFile, encoding: .utf8)) ?? ""
         if log.contains("operation not permitted") {
             return "macOS 没让中控台读「文稿」文件夹。到 系统设置 → 隐私与安全性 → 文件与文件夹，给「中控台」打开「文稿」，再按 ⌘R。"
         }
-        return "中控台服务没有起来。按 ⌘R 再试一次；还不行，看一下 ~/Library/Logs/中控台/server.log 日志。"
+        return "中控台服务没有起来。按 ⌘R 再试一次；还不行，查看日志 \(logFile.path)。"
     }
 
     func isUp() async -> Bool {
+        portConflict = false
+        portConflictInfo = ""
         let req = URLRequest(url: home.appendingPathComponent("api/health"), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 1.5)
         guard let (data, response) = try? await URLSession.shared.data(for: req),
-              (response as? HTTPURLResponse)?.statusCode == 200,
-              let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
-        return body["service"] as? String == "control-center"
+              let http = response as? HTTPURLResponse else { return false }
+        if http.statusCode != 200 {
+            portConflict = true
+            portConflictInfo = "端口 \(port) 已被其他程序占用（HTTP \(http.statusCode)），无法启动当前中控台服务。"
+            return false
+        }
+        guard let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              body["service"] as? String == "control-center" else {
+            portConflict = true
+            portConflictInfo = "端口 \(port) 已被其他程序占用，没连上当前中控台服务。"
+            return false
+        }
+        if let remoteInstance = body["instance"] as? String, remoteInstance != instanceId {
+            portConflict = true
+            portConflictInfo = "端口 \(port) 正在运行另一份中控台（\(remoteInstance)），当前工程（\(instanceId)）未覆盖它。可改设 CC_PORT 启动。"
+            return false
+        }
+        return true
     }
 
-    // 找一个能直接运行 TypeScript 的 Node（22.18 以上），顺序和原来的桌面启动器一样
+    // 找一个能直接运行本服务并支持 TypeScript 剥离的 Node（24 以上）
     func findNode() -> URL? {
-        let user = FileManager.default.homeDirectoryForCurrentUser.path
-        for path in ["/usr/local/bin/node", "/opt/homebrew/bin/node", "\(user)/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node"]
-        where FileManager.default.isExecutableFile(atPath: path) {
+        let fm = FileManager.default
+        let user = fm.homeDirectoryForCurrentUser.path
+        var candidates: [String] = []
+        if let custom = env["CC_NODE_BIN"], !custom.isEmpty { candidates.append(custom) }
+        candidates.append(contentsOf: [
+            "/opt/homebrew/bin/node",
+            "/usr/local/bin/node",
+            "\(user)/.volta/bin/node",
+            "\(user)/.local/share/mise/shims/node",
+            "\(user)/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node",
+        ])
+        for baseDir in ["\(user)/.nvm/versions/node", "\(user)/.local/share/fnm/node-versions"] {
+            if let versions = try? fm.contentsOfDirectory(atPath: baseDir).sorted().reversed() {
+                for v in versions {
+                    candidates.append("\(baseDir)/\(v)/bin/node")
+                    candidates.append("\(baseDir)/\(v)/installation/bin/node")
+                }
+            }
+        }
+        for path in candidates where fm.isExecutableFile(atPath: path) {
             let p = Process()
             p.executableURL = URL(fileURLWithPath: path)
-            p.arguments = ["-e", "const [a, b] = process.versions.node.split('.').map(Number); process.exit(a > 22 || (a === 22 && b >= 18) ? 0 : 1)"]
+            p.arguments = ["-e", "const major = Number(process.versions.node.split('.')[0]); process.exit(major >= 24 ? 0 : 1)"]
             p.standardOutput = FileHandle.nullDevice
             p.standardError = FileHandle.nullDevice
             guard (try? p.run()) != nil else { continue }
@@ -208,13 +267,56 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
         return nil
     }
 
+    func sanitizedEnv() -> [String: String] {
+        let agentPrefixes = ["ANTIGRAVITY_", "JETSKI_", "AGY_", "CHROME_DEVTOOLS_MCP_"]
+        let certKeys = [
+            "SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS", "REQUESTS_CA_BUNDLE",
+            "CURL_CA_BUNDLE", "AWS_CA_BUNDLE", "PIP_CERT", "GIT_SSL_CAINFO",
+            "GRPC_DEFAULT_SSL_ROOTS_FILE_PATH", "npm_config_cafile"
+        ]
+        let proxyKeys = ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ALL_PROXY", "all_proxy", "NO_PROXY", "no_proxy"]
+        let fm = FileManager.default
+        var out: [String: String] = [:]
+        var hasAgentEnv = false
+        for (k, v) in env {
+            if agentPrefixes.contains(where: { k.hasPrefix($0) }) {
+                hasAgentEnv = true
+                continue
+            }
+            out[k] = v
+        }
+        for key in certKeys {
+            if let val = out[key], !val.isEmpty {
+                if val.contains("proxy_cert_") {
+                    hasAgentEnv = true
+                    out.removeValue(forKey: key)
+                } else if !fm.fileExists(atPath: val) {
+                    out.removeValue(forKey: key)
+                }
+            }
+        }
+        if let pathVal = out["PATH"], pathVal.contains("agy-plugin-cli-") {
+            hasAgentEnv = true
+            out["PATH"] = pathVal.split(separator: ":").filter { !$0.contains("agy-plugin-cli-") }.joined(separator: ":")
+        }
+        if hasAgentEnv {
+            for key in proxyKeys { out.removeValue(forKey: key) }
+        }
+        return out
+    }
+
     func launch(_ node: URL) {
-        try? FileManager.default.createDirectory(at: logFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-        FileManager.default.createFile(atPath: logFile.path, contents: nil)
+        let fm = FileManager.default
+        let logDir = logFile.deletingLastPathComponent()
+        try? fm.createDirectory(at: logDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: logDir.path)
+        fm.createFile(atPath: logFile.path, contents: nil, attributes: [.posixPermissions: 0o600])
+        try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: logFile.path)
         let p = Process()
         p.executableURL = node
         p.arguments = [root.appendingPathComponent("server/server.mjs").path]
         p.currentDirectoryURL = root
+        p.environment = sanitizedEnv()
         p.standardInput = FileHandle.nullDevice
         if let out = try? FileHandle(forWritingTo: logFile) {
             p.standardOutput = out
@@ -234,6 +336,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
         p.terminate() // SIGTERM，只发给自己启动的那个进程
         let deadline = Date().addingTimeInterval(3)
         while p.isRunning && Date() < deadline { usleep(50_000) }
+        if p.isRunning {
+            kill(p.processIdentifier, SIGKILL)
+            let killDeadline = Date().addingTimeInterval(0.5)
+            while p.isRunning && Date() < killDeadline { usleep(25_000) }
+        }
         server = nil
         return !p.isRunning
     }

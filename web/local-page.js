@@ -1,5 +1,5 @@
 // 本机页（二期第 6 件，2026-11-14）：引擎、最近的定时检查，加上存储、后台任务；总览上的小入口；「规则」弹层。
-// 只拼字符串（照 web/todo-page.js），数据是 GET /api/local 的回应（字段见 docs/本机页方案-2026-11-14.md「接口长什么样」）和 GET /api/sentinel/status。
+// 只拼字符串（照 web/todo-page.js），数据是 GET /api/local 的回应和 GET /api/sentinel/status。
 import { IC, esc } from './shared.js';
 import { skillsCard } from './skills-page.js';
 
@@ -23,13 +23,19 @@ const NODE = {
 const hm = iso => new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
 const md = iso => new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit' }).format(new Date(iso)).replace('/', '-');
 
-export function localSummary(local, sentinel, localError = null) {
-  const bad = Boolean(sentinel) && !Object.values(sentinel.health ?? {}).every(Boolean);
+const OPTIONAL_HEALTH = new Set(['codexApp', 'codexRecords']); // 没开桌面软件或暂无历史记录不是故障
+const unreadableHealth = sentinel => Object.entries(sentinel?.health ?? {})
+  .filter(([name, value]) => value === false && !OPTIONAL_HEALTH.has(name))
+  .map(([name]) => name);
+
+export function localSummary(local, sentinel, localError = null, feishu = null) {
+  const bad = unreadableHealth(sentinel).length > 0;
+  const feishuBroken = Boolean(feishu?.configured && !feishu.connected);
   let attention, label, entry, tone;
   if (local) {
-    attention = local.summary.attention + (bad ? 1 : 0);
+    attention = local.summary.attention + (bad ? 1 : 0) + (feishuBroken ? 1 : 0);
     label = attention ? `${attention} 处要看` : '一切正常';
-    entry = local.summary.attention ? local.summary.entry : (bad ? '后台有一项读不到' : local.summary.entry);
+    entry = local.summary.attention ? local.summary.entry : (bad ? '后台有一项读不到' : (feishuBroken ? '飞书机器人没连上' : local.summary.entry));
     tone = attention ? 'warn' : 'ok';
   } else if (localError) {
     attention = 1;
@@ -46,9 +52,10 @@ export function localSummary(local, sentinel, localError = null) {
 }
 
 export function localPage(local, sentinel, tools = {}) {
-  const sum = localSummary(local, sentinel, tools.localError);
+  const feishu = tools.feishu ?? null;
+  const sum = localSummary(local, sentinel, tools.localError, feishu);
   const now = tools.now ?? (local ? Date.parse(local.generatedAt) : Date.now());
-  const board = local ? needCard(local, sentinel, tools.localError, now) + flowsCard(local) + checksCard(local, now) + engineCard(local)
+  const board = local ? needCard(local, sentinel, tools.localError, now, feishu) + flowsCard(local) + checksCard(local, now) + engineCard(local, feishu)
     : `<section class="w err glass"><div class="hd">本机页</div><p class="t">${esc(sum.entry)}</p></section>`;
   const date = local ? new Date(Date.parse(local.generatedAt) + 8 * 3600_000) : null;
   return {
@@ -60,7 +67,7 @@ export function localPage(local, sentinel, tools = {}) {
   };
 }
 
-export function localProblems(local, sentinel, localError, now) {
+export function localProblems(local, sentinel, localError, now, feishu = null) {
   const problems = [];
   const messages = {
     '引擎没回应': ['中控台连不上引擎，所有定时任务都停着。', '按 ⌘Q 退出中控台再打开。'],
@@ -73,8 +80,16 @@ export function localProblems(local, sentinel, localError, now) {
         : /^今天有 \d+ 轮没跑成$/.test(title) ? ['引擎今天有几轮出错了。', '看下面「定时检查」里红色的那几次。'] : ['', '']);
     problems.push({ title, why, todo, since: null });
   }
-  const unreadable = Object.entries(sentinel?.health ?? {}).filter(([, value]) => value === false).map(([name]) => name);
+  const unreadable = unreadableHealth(sentinel);
   if (unreadable.length) problems.push({ title: '后台有一项读不到', why: `读不到：${unreadable.join('、')}`, todo: '刷新一下；还读不到就重开中控台。', since: null });
+  if (feishu?.configured && !feishu.connected) {
+    problems.push({
+      title: '飞书机器人没连上',
+      why: feishu.error || '飞书长连接断开了，手机上发的灵感暂时收不到。',
+      todo: '点下面「引擎」卡片里的飞书状态查看原因，网络恢复后会自动重连。',
+      since: null,
+    });
+  }
   return problems;
 }
 
@@ -82,8 +97,8 @@ function cardHead(icon, title, meta = '') {
   return `<div class="hd"><span class="badge">${icon}</span><h2>${title}</h2>${meta}</div>`;
 }
 
-function needCard(local, sentinel, localError, now) {
-  const problems = localProblems(local, sentinel, localError, now), first = problems[0];
+function needCard(local, sentinel, localError, now, feishu = null) {
+  const problems = localProblems(local, sentinel, localError, now, feishu), first = problems[0];
   let body;
   if (first) {
     const minutes = Math.max(0, Math.floor((now - Date.parse(first.since)) / 60_000));
@@ -117,7 +132,7 @@ function flowsCard(local) {
   return `<section class="w flows glass" id="w-flows" aria-label="自动化">${cardHead(ICL.flows, '自动化', `<span class="meta">${flows.length} 条 · 点一行看详细</span>`)}<div class="list">${rows}</div></section>`;
 }
 
-function engineCard(local) {
+function engineCard(local, feishu = null) {
   const e = local.engine;
   const stat = part => {
     const r = e.rows.find(r => r.label.includes(part));
@@ -127,9 +142,10 @@ function engineCard(local) {
     return `<${tag} class="stat"${button ? ' data-act="feishu"' : ''}><div class="v"><i class="d ${ok ? 'ok' : 'warn'}"></i>${esc(r.value)}</div><div class="k">${esc(r.label)}${r.note ? ` · ${esc(r.note)}` : ''}</div></${tag}>`;
   };
   const foot = e.rows.filter(r => r.label === '今天' || r.label.includes('下一次')).map(r => `${esc(r.label)} ${esc(r.value)}`).join(' · ');
+  const feishuLabel = feishu?.configured ? (feishu.connected ? '飞书已连上 ›' : '飞书没连上，看原因 ›') : '飞书机器人设置与状态 ›';
   const body = e.state === 'running'
     ? `<div class="stats">${['接单', '飞书', '等你'].map(stat).join('')}</div><p class="foot">${foot} · <button class="lnk" data-act="rules">${e.rules.length} 条规则 ›</button></p>`
-    : `<p class="cap2">${esc(e.stateText)}${e.note ? ` · ${esc(e.note)}` : ''}</p>`;
+    : `<p class="cap2">${esc(e.stateText)}${e.note ? ` · ${esc(e.note)}` : ''}</p><p class="foot"><button class="lnk" data-act="feishu">${feishuLabel}</button></p>`;
   return `<section class="w engine glass" id="w-engine" aria-label="引擎">${cardHead(ICL.engine, '引擎', `<span class="meta${e.state === 'running' ? ' ok' : ''}">${esc(e.stateText)}</span>`)}${body}</section>`;
 }
 

@@ -1,6 +1,6 @@
 // 飞书上批灵感和待办：假飞书 + 假 DeepSeek + 真服务，走一遍手机上会发生的事。
 // 重点是不该生效的都不生效：陌生人、别的会话、伪造、过期、重复点、Mac 上已经处理过、文件被改过、处理到一半断电。
-// 全是假数据，TODO.md 用临时目录里的副本。端口 4892。
+// 全是假数据，TODO.md 用临时目录里的副本。端口 14892。
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { createFakeFeishu } from './fixtures/fake-feishu.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = 4892;
+const PORT = 14892;
 const base = `http://127.0.0.1:${PORT}`;
 const dir = mkdtempSync(path.join(tmpdir(), 'control-center-approvals-'));
 const LOCAL = path.join(dir, '.local');
@@ -58,7 +58,17 @@ const say = text => {
   feishu.push(feishu.event(id, { text }));
   return id;
 };
-const cardWith = (text, from = 0) => waitFor(() => feishu.pushed.slice(from).find(p => words(p.card).includes(text)), `带「${text}」的卡片`);
+const cardWith = (text, from = 0) => waitFor(() => {
+  const card = feishu.pushed.slice(from).find(p => words(p.card).includes(text));
+  if (!card) return null;
+  const todoSession = blocks(card.card).flatMap(block => block.behaviors ?? []).find(b => b.value?.cc === 'todo');
+  if (!todoSession) return card;
+  // 假飞书记录收到卡片时，服务可能还在等发送回应，尚未保存消息 ID。
+  const bound = JSON.parse(readFileSync(APPROVALS, 'utf8')).some(
+    item => item.id === todoSession.value.id && item.messageId === card.messageId,
+  );
+  return bound ? card : null;
+}, `带「${text}」的卡片`);
 async function clickValue(value, messageId, over = {}) {
   const id = feishu.push(feishu.clickEvent({ value, messageId, ...over }));
   return feishu.ackBody(await waitFor(() => feishu.acksFor(id)[0], '点击的回执'));
@@ -350,4 +360,21 @@ test('改待办：挪到别的小节；算了就不改；这一条被别处改�
   const badAction = await clickValue({ ...buttonOf(msg2.card, '示例推送'), a: 'rm', ok: 1 }, msg2.messageId);
   assert.equal(badAction.result.toast.type, 'warning');
   assert.equal(todo(), changed);
+});
+
+test('飞书敏感灵感被前置守卫拦下（没有 suggestion）：发「灵感」如实提示留在 Mac 收件箱，不误报处理完了', async () => {
+  const fromIdeas = ideas();
+  say('查看账号密码怎么保存');
+  await waitFor(() => ideas().find(i => i.source === 'feishu' && i.text === '查看账号密码怎么保存' && i.auto?.state === 'ask' && !i.suggestion), '敏感灵感被前置拦截');
+
+  const remaining = ideas().filter(i => !(i.source === 'feishu' && i.suggestion));
+  writeFileSync(IDEAS, JSON.stringify(remaining));
+  try {
+    const id = say('灵感');
+    const reply = await waitFor(() => feishu.replies.find(r => r.messageId === id), '「灵感」的回复');
+    assert.match(reply.text, /涉及敏感内容未发给 DeepSeek，留在 Mac 收件箱等你定/);
+    assert.doesNotMatch(reply.text, /飞书上记的灵感都处理完了/);
+  } finally {
+    writeFileSync(IDEAS, JSON.stringify(fromIdeas));
+  }
 });

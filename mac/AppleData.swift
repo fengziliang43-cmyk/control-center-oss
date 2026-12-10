@@ -223,8 +223,8 @@ func copyHealth() -> (status: String, modified: Date?) {
     guard let found else { return ("missing", nil) }
     guard let data = try? Data(contentsOf: found.url) else { return ("unreadable", found.modified) }
     guard data.count <= maxHealthBytes else { return ("tooLarge", found.modified) }
-    if (try? Data(contentsOf: outDir.appendingPathComponent("health.txt"))) != data {
-        do { try write("health.txt", data) } catch { return ("unwritable", found.modified) }
+    if (try? Data(contentsOf: outDir.appendingPathComponent("health-icloud.txt"))) != data {
+        do { try write("health-icloud.txt", data) } catch { return ("unwritable", found.modified) }
     }
     return ("ok", found.modified)
 }

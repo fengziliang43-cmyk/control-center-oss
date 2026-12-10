@@ -1,4 +1,4 @@
-// 衣橱接口测试（端口 4880）：增删改查、权限 0700/0600、路径穿越拦截、worn 去重、Host 校验。
+// 衣橱接口测试（端口 14880）：增删改查、权限 0700/0600、路径穿越拦截、worn 去重、Host 校验。
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -10,8 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { bjToday } from '../server/wardrobe-routes.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = 4880;
-const WEATHER_PORT = 4879;
+const PORT = 14880;
+const WEATHER_PORT = 14879;
 const base = `http://127.0.0.1:${PORT}`;
 const weatherSample = JSON.parse(readFileSync(path.join(root, 'tests', 'fixtures', 'weather-sample.json'), 'utf8'));
 const dir = mkdtempSync(path.join(tmpdir(), 'cc-wardrobe-'));

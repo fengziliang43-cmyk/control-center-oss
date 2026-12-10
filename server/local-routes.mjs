@@ -1,4 +1,4 @@
-// 本机页（二期第 6 件，方案见 docs/本机页方案-2026-11-14.md）：GET /api/local。
+// 本机页：GET /api/local。
 // 只读：引擎的 /v1/state；回应里不带卡片正文、命令、钥匙、路径。
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';

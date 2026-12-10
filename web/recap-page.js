@@ -1,4 +1,4 @@
-// 回顾页（三期第 3 件，2026-11-17；方案 docs/三期后五件方案-2026-11-17.md，样稿 design-demos/recap-page-v1.html）：
+// 回顾页：
 // 一周 / 一个月汇总：DeepSeek 一句话总结、灵感、做完了什么、身体、屏幕使用时间、自动化。只拼字符串。
 import { IC, esc } from './shared.js';
 
@@ -95,9 +95,18 @@ function miniBars(buckets, color, ariaLabel, avg) {
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ariaLabel)}">${els}${line}</svg>`;
 }
 
-function buildTitle(done, range) {
+function buildTitle(done, rangeInfo) {
+  const range = typeof rangeInfo === 'string' ? rangeInfo : rangeInfo.range;
+  const closed = typeof rangeInfo === 'object' ? Boolean(rangeInfo.closed) : true;
+  const days = typeof rangeInfo === 'object' ? rangeInfo.days : null;
   const { total, prevTotal } = done;
   const prev = range === 'this-week' || range === 'last-week' ? '前一周' : '前一个月';
+  const curWord = range === 'this-week' ? '这周' : '这个月';
+  if (!closed && days) {
+    return total === 0
+      ? `${curWord}前 ${days} 天还没勾掉事（${prev}共 ${prevTotal} 件）`
+      : `${curWord}前 ${days} 天已勾掉 ${total} 件（${prev}共 ${prevTotal} 件）`;
+  }
   if (total === 0) return '这段时间还没勾掉事';
   if (total > prevTotal) return `勾掉 ${total} 件，比${prev} 多 ${total - prevTotal} 件`;
   if (total < prevTotal) return `勾掉 ${total} 件，比${prev}少 ${prevTotal - total} 件`;
@@ -153,7 +162,7 @@ function ideasCard(ideas, periodWord) {
   if (ideas.created === 0) return emptyCard('r-ideas', IC.idea, '灵感', '这段时间没记灵感');
   const rows = [['新记', ideas.created], ['自动处理', ideas.auto], ['写进记录', ideas.kept]].map(([name, count], i) => `<div class="fl"><i style="--w:${esc(Math.max(12, count / ideas.created * 70))}%;--a:${34 - i * 8}%">${esc(count)}</i><span>${esc(name)}</span></div>`).join('');
   const capped = ideas.logCapped ? '<p class="cmp capped">自动处理记录只留最近 50 条，可能没算全</p>' : '';
-  return `<section id="r-ideas" class="rcard glass" aria-label="灵感">${head(IC.idea, '灵感', periodWord)}<div class="funnel">${rows}</div><p class="left">${ideas.waiting > 0 ? `还有 ${esc(ideas.waiting)} 条等你定 ›` : '没有等你定的'}</p>${capped}</section>`;
+  return `<section id="r-ideas" class="rcard glass" aria-label="灵感">${head(IC.idea, '灵感', periodWord)}<div class="funnel">${rows}</div><p class="left">${ideas.waiting > 0 ? `<button class="lnk" data-view="ideas">还有 ${esc(ideas.waiting)} 条等你定 ›</button>` : '没有等你定的'}</p>${capped}</section>`;
 }
 
 function screenCard(screen) {
@@ -175,6 +184,16 @@ function autoCard(auto, rangeInfo) {
   return `<section id="r-auto" class="glass" aria-label="自动化">${head(ICR.auto, '自动化')}<div class="auto-rules">${cover}${rows || '<span class="cmp">引擎没读到</span>'}</div><a href="#local">去后台看 ›</a></section>`;
 }
 
+function cleanupCard(cleanup) {
+  if (!cleanup) return '';
+  const items = [];
+  if (cleanup.inbox > 0) items.push(`<button class="cleanup-btn" data-view="todo">待办收件箱还有 ${esc(cleanup.inbox)} 条没归位 ›</button>`);
+  if (cleanup.overdue > 0) items.push(`<button class="cleanup-btn" data-view="todo">过期待核 ${esc(cleanup.overdue)} 条 ›</button>`);
+  if (cleanup.waitingIdeas > 0) items.push(`<button class="cleanup-btn" data-view="ideas">灵感还有 ${esc(cleanup.waitingIdeas)} 条等你定 ›</button>`);
+  if (!items.length) return '';
+  return `<section id="r-cleanup" class="glass" aria-label="待收尾">${head(ICR.done, '待收尾', '当前积压')}<div class="cleanup-items">${items.join('')}</div></section>`;
+}
+
 export function recapPage(view, { range = 'this-week', error = null, saying = false, sayError = null } = {}) {
   const activeRange = view?.range?.range ?? range;
   const seg = rangeSeg(activeRange);
@@ -193,7 +212,7 @@ export function recapPage(view, { range = 'this-week', error = null, saying = fa
   const periodWord = String(view.range.label ?? '').split(' ')[0];
   return {
     date: view.range.label,
-    title: esc(buildTitle(view.done, activeRange)),
+    title: esc(buildTitle(view.done, view.range)),
     brief: '',
     tools: seg,
     board: '<div class="rgrid">'
@@ -203,6 +222,7 @@ export function recapPage(view, { range = 'this-week', error = null, saying = fa
       + ideasCard(view.ideas, periodWord)
       + screenCard(view.screen)
       + autoCard(view.auto, view.range)
+      + cleanupCard(view.cleanup)
       + '</div>',
     notes: '<p>数都来自现有的页面：行动记录和灵感（事项面板）、健康和屏幕使用时间（身体页）、定时任务（本机页）。一句话总结只把上面这些数发给 DeepSeek，不发事情标题、灵感原文和项目名。</p>',
   };

@@ -220,3 +220,17 @@ test('同名的两条：key 带行号区分，提示只按各自的 key 认；�
   assert.deepEqual(view.map(v => v.key), ['交初稿#L2', '交初稿#L3', '独一条']);
   assert.deepEqual(view.map(v => v.status), ['you', 'assist', 'today'], '按标题存的旧提示不套到同名的两条上');
 });
+
+test('标为 today 的提示只在标的那一天有效，隔天自动失效', () => {
+  const p = parseTodo(['## 主线', '- [ ] **交初稿**：甲项目。', '- [ ] **另一件**：乙项目。'].join('\n'));
+  const view = buildView(p, {
+    today: { year: 2026, month: 11, day: 30 },
+    timeZone: 'Asia/Shanghai',
+    hints: {
+      '交初稿': { status: 'today', at: '2026-11-29T10:00:00.000Z' }, // 北京时间 11-29 18:00 -> 隔天失效
+      '另一件': { status: 'today', at: '2026-11-29T17:00:00.000Z' }, // 北京时间 11-30 01:00 -> 当天仍有效
+    },
+  });
+  assert.equal(view[0].status, 'you');
+  assert.equal(view[1].status, 'today');
+});

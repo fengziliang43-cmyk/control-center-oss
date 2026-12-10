@@ -26,16 +26,26 @@ function weeklyLine(now) {
   return { id: 'weekly-tidy', name: '每周整理', group: '每周整理', agent: 'weekly-tidy', source: null, types: null, every: '每周日 20:00', next: iso(at), totals: {} };
 }
 
+if (Number(process.versions.node.split('.')[0]) < 24) {
+  console.error(`演示需要 Node.js 24 或更高版本（当前是 v${process.versions.node}），请升级 Node 后重试`);
+  process.exit(1);
+}
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fx = path.join(root, 'tests', 'fixtures');
 const dir = mkdtempSync(path.join(os.tmpdir(), 'cc-demo-'));
 const vault = path.join(dir, 'vault'), apple = path.join(dir, 'apple'), local = path.join(dir, 'local');
 for (const d of [path.join(vault, 'archive'), apple, local]) mkdirSync(d, { recursive: true });
-cpSync(path.join(fx, 'todo-sample.md'), path.join(vault, 'TODO.md'));
 const now = Date.now();
 const DAY = 86_400_000;
 const bjDay = ms => new Date(ms + 8 * 3600_000).toISOString().slice(0, 10);
 const bjTodayMs = Date.parse(`${bjDay(now)}T00:00:00+08:00`);
+const sampleTodo = readFileSync(path.join(fx, 'todo-sample.md'), 'utf8');
+const sampleToday = Date.parse('2026-11-02T00:00:00+08:00');
+const todoDays = (bjTodayMs - sampleToday) / DAY;
+const demoTodo = shiftDates(sampleTodo, todoDays).replace(/(?<![\d-])(?:10|11)-\d{2}(?![\d-])/g, md =>
+  shiftDates(`2026-${md}`, todoDays).slice(5));
+writeFileSync(path.join(vault, 'TODO.md'), demoTodo);
 const bjDow = new Date(now + 8 * 3600_000).getUTCDay() || 7;
 const thisMonMs = bjTodayMs - (bjDow - 1) * DAY;
 const lastMonMs = thisMonMs - 7 * DAY;
@@ -84,7 +94,9 @@ let appleDays = (bjTodayMs - Date.parse(`${bjDay(exportedAt)}T00:00:00+08:00`)) 
 if (exportedAt + appleDays * DAY > now) appleDays--;
 writeFileSync(path.join(apple, 'health.txt'), shiftDates(healthText, appleDays));
 for (const n of ['calendar.json', 'screentime.json']) {
-  writeFileSync(path.join(apple, n), shiftDates(readFileSync(path.join(fx, 'apple', n), 'utf8'), appleDays));
+  const fixture = JSON.parse(shiftDates(readFileSync(path.join(fx, 'apple', n), 'utf8'), appleDays));
+  fixture.generatedAt = new Date(now - 5 * 60_000).toISOString();
+  writeFileSync(path.join(apple, n), JSON.stringify(fixture, null, 2));
 }
 cpSync(path.join(fx, 'ideas-sample.json'), path.join(local, 'ideas.json'));
 const iso = ms => new Date(ms).toISOString();
@@ -214,6 +226,7 @@ const sentinelFixture = path.join(local, 'sentinel-status.json');
 copyFileSync(path.join(fx, 'sentinel-status.json'), sentinelFixture);
 
 Object.assign(process.env, {
+  CC_DEMO: '1',
   CC_SENTINEL_FIXTURE: sentinelFixture, CC_NAME: '',
   CC_SKILLS_HOME: path.join(fx, 'skills-home'),
   CC_PORT: process.env.CC_PORT || '4871',

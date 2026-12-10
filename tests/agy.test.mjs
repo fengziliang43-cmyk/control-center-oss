@@ -5,7 +5,8 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { LOGS } from '../server/lib/agy.mjs';
+import { cleanAgyEnv, LOGS } from '../server/lib/agy.mjs';
+import { hubEnv } from '../server/autoloop.mjs';
 
 test('runAgy：按步传入 timeoutMs，超时后返回可读的超时原因和错误输出最后一行', () => {
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'cc-agy-timeout-'));
@@ -24,5 +25,57 @@ test('runAgy：按步传入 timeoutMs，超时后返回可读的超时原因和�
   } finally {
     rmSync(tmp, { recursive: true, force: true });
     rmSync(path.join(LOGS, `${logName}.log`), { force: true });
+  }
+});
+
+test('cleanAgyEnv 与 hubEnv：清理继承的 agent 临时代理、失效证书与 PATH 片段，保留正常环境与白名单配置', () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'cc-agy-env-'));
+  const validCert = path.join(tmp, 'corp.pem');
+  writeFileSync(validCert, 'cert');
+  try {
+    const cleaned = cleanAgyEnv({
+      PATH: '/usr/bin:/var/folders/x/T/agy-plugin-cli-123:/opt/homebrew/bin',
+      HTTP_PROXY: 'http://127.0.0.1:54443',
+      HTTPS_PROXY: 'http://127.0.0.1:54443',
+      http_proxy: 'http://127.0.0.1:54443',
+      https_proxy: 'http://127.0.0.1:54443',
+      SSL_CERT_FILE: '/var/folders/x/T/proxy_cert_999.pem',
+      NODE_EXTRA_CA_CERTS: path.join(tmp, 'missing.pem'),
+      ANTIGRAVITY_LS_ADDRESS: '127.0.0.1:9999',
+      JETSKI_APP_DATA_DIR: '/tmp/jetski',
+      AGY_REQUIRE_AUTHENTICATED_UI_BOOTSTRAP: '1',
+      CHROME_DEVTOOLS_MCP_JS: '/tmp/x.js',
+      HOME: '/home/demo',
+    });
+    assert.equal(cleaned.PATH, '/usr/bin:/opt/homebrew/bin');
+    assert.equal(cleaned.HOME, '/home/demo');
+    for (const k of ['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy', 'SSL_CERT_FILE', 'NODE_EXTRA_CA_CERTS', 'ANTIGRAVITY_LS_ADDRESS', 'JETSKI_APP_DATA_DIR', 'AGY_REQUIRE_AUTHENTICATED_UI_BOOTSTRAP', 'CHROME_DEVTOOLS_MCP_JS']) {
+      assert.equal(Object.hasOwn(cleaned, k), false, k);
+    }
+
+    const normal = cleanAgyEnv({
+      PATH: '/usr/bin:/opt/homebrew/bin',
+      HTTP_PROXY: 'http://127.0.0.1:7897',
+      SSL_CERT_FILE: validCert,
+    });
+    assert.equal(normal.HTTP_PROXY, 'http://127.0.0.1:7897');
+    assert.equal(normal.SSL_CERT_FILE, validCert);
+
+    const hub = hubEnv({
+      PATH: '/usr/bin:/tmp/agy-plugin-cli-456',
+      HTTP_PROXY: 'http://127.0.0.1:54443',
+      ANTIGRAVITY_AGENT: '1',
+      CC_TODO: '/tmp/todo.md',
+      CC_DEEPSEEK_KEY: 'secret',
+      HOME: '/home/demo',
+    });
+    assert.equal(hub.PATH, '/usr/bin');
+    assert.equal(hub.CC_TODO, '/tmp/todo.md');
+    assert.equal(Object.hasOwn(hub, 'HTTP_PROXY'), false);
+    assert.equal(Object.hasOwn(hub, 'ANTIGRAVITY_AGENT'), false);
+    assert.equal(Object.hasOwn(hub, 'CC_DEEPSEEK_KEY'), false);
+    assert.ok(hub.AGENT_AUTOLOOP_HOME);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
   }
 });

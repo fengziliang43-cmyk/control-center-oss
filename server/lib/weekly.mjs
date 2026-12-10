@@ -1,4 +1,4 @@
-// 二期第 7 件「每周整理」的纯函数（方案见 docs/每周整理方案-2026-11-15.md）：查看板和项目卡 → 核对 agy 交回的清单 → 拼周报和「同意 / 不改」卡片 → 四种改法。不读文件、不联网、不取当前时间。
+// 每周整理的纯函数：查看板和项目卡 → 核对 agy 交回的清单 → 拼周报和审批卡片 → 四种改法。不读文件、不联网、不取当前时间。
 import { createHash } from 'node:crypto';
 import { parseTodo, buildView } from './todo.mjs';
 import { EditError, moveItem, removeItem, recordCompletion } from './todo-edit.mjs';

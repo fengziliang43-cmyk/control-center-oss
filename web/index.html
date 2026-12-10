@@ -17,14 +17,15 @@
 <div class="bg" aria-hidden="true"><i class="sun"></i><i class="o1"></i><i class="o2"></i><i class="o3"></i><i class="cl c1"></i><i class="cl c2"></i><i class="cl c3"></i><i class="stars"></i><i class="grain"></i></div>
 
 <header class="top">
-  <span class="brand"><span class="mark"></span>中控台</span>
+  <span class="brand"><span class="mark"></span>中控台<span class="demo-tag" id="demoBadge" hidden>演示数据</span></span>
   <nav class="tabs glass" aria-label="模块">
     <a href="#overview" data-view="overview" aria-current="page">今天</a>
     <a href="#body" data-view="body">身体</a>
     <a href="#recap" data-view="recap">回顾</a>
   </nav>
   <div class="tools">
-    <button class="pill glass sys" id="sysPill" data-view="local" aria-label="后台：正在读取…"><i class="dot"></i><span class="sys-k">后台</span><span class="sys-v"></span></button>
+    <button class="pill glass side-btn" id="sidePill" data-act="panel-open" aria-label="打开事项面板">事项<span class="side-n" id="sidePillN" hidden></span></button>
+    <button class="pill glass sys" id="sysPill" data-view="local" aria-label="后台：正在读取…"><i class="dot"></i><span class="sys-k">后台</span><span class="sys-v"></span><span class="sys-n" id="sysPillN" hidden></span></button>
     <button class="pill round glass" id="themeBtn" aria-label="切换浅色或夜间外观"></button>
     <button class="pill blue cap-btn" data-act="capture"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>记灵感</button>
   </div>

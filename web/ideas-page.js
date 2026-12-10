@@ -13,6 +13,7 @@ const FAIL_WHY = {
   BUDGET: '本月 DeepSeek 花费到上限了',
   BAD_KEY: 'key 不对',
   BAD_REPLY: 'DeepSeek 返回的格式不对',
+  TIMEOUT: 'DeepSeek 思考超过 90 秒超时了',
 };
 
 export function ideaBucket(i, autoSort, sortingIdeaId = null) {
@@ -111,10 +112,12 @@ function ideaCardHtml(i, tools) {
   const askedN = (i.chat || []).filter(c => c.role === 'user').length;
   const reportText = s?.report || '';
   const reportPreview = reportText.length > 220 ? `${reportText.slice(0, 220)}…` : reportText;
-  // 按钮和详情弹层一致：只有「建议写汇报」的才给「写进灵感记录」，并当主按钮；其余主按钮是加入待办
+  // 按钮和详情弹层一致：只有「建议写汇报」的才给「写进灵感记录」，并当主按钮；尚无建议时也提供手工「写进灵感记录」兜底
   const isNote = s?.kind === 'note';
   const addBtn = `<button type="button" class="btn-chip${isNote ? '' : ' primary'}" data-act="idea-add" data-id="${id}">${s?.kind === 'todo' ? '照建议加待办' : '加入待办'}</button>`;
-  const noteBtn = isNote ? `<button type="button" class="btn-chip primary" data-act="idea-note" data-id="${id}">写进灵感记录</button>` : '';
+  const noteBtn = isNote
+    ? `<button type="button" class="btn-chip primary" data-act="idea-note" data-id="${id}">写进灵感记录</button>`
+    : (!s && !sorting ? `<button type="button" class="btn-chip" data-act="idea-note" data-id="${id}">写进灵感记录</button>` : '');
   const copyBtn = s?.report ? `<button type="button" class="btn-chip" data-act="idea-copy" data-id="${id}">复制汇报</button>` : '';
 
   let suggestBlock = '';
@@ -151,7 +154,7 @@ function ideaCardHtml(i, tools) {
     ${suggestBlock}
     <div class="sub-foot">
       <button type="button" class="btn-chip" data-act="idea" data-id="${id}">详情 / 追问${askedN ? ` (${askedN}/${FOLLOW_MAX})` : ''}</button>
-      ${isNote ? noteBtn + copyBtn + addBtn : addBtn + copyBtn}
+      ${isNote ? noteBtn + copyBtn + addBtn : addBtn + noteBtn + copyBtn}
       ${!sorting ? `<button type="button" class="btn-chip mac-only" data-act="idea-sort" data-id="${id}"${isSortingNow ? ' disabled' : ''}>${isSortingNow ? '分拣中…' : s ? '重新分拣' : '让 DeepSeek 分拣'}</button>` : ''}
       <button type="button" class="btn-chip danger-lnk" data-act="del-idea" data-id="${id}">删掉</button>
     </div>
@@ -160,19 +163,23 @@ function ideaCardHtml(i, tools) {
 
 function autoRecordHtml(r, nowIso) {
   const what = r.action === 'added'
-    ? '加进了待办收件箱'
-    : r.restored
-      ? '删掉过，已放回灵感'
-      : r.by === 'mac'
-        ? '你在 Mac 上删掉了'
-        : r.by === 'feishu'
-          ? '你在飞书上删掉了'
-          : '判断不用做，删掉了';
-  const dotColor = r.action === 'added' ? '#007aff' : r.restored ? '#af52de' : '#8e8e93';
+    ? (r.undone ? '自动加进待办，已撤回' : r.by === 'mac' ? '你在 Mac 上加进了待办收件箱' : r.by === 'feishu' ? '你在飞书上加进了待办收件箱' : '加进了待办收件箱')
+    : r.action === 'noted'
+      ? '写进了灵感记录'
+      : r.restored
+        ? '删掉过，已放回灵感'
+        : r.by === 'mac'
+          ? '你在 Mac 上删掉了'
+          : r.by === 'feishu'
+            ? '你在飞书上删掉了'
+            : '判断不用做，删掉了';
+  const dotColor = r.action === 'added' ? (r.undone ? '#af52de' : '#007aff') : r.action === 'noted' ? '#34c759' : r.restored ? '#af52de' : '#8e8e93';
   const srcLabel = r.source === 'feishu' ? '飞书' : 'Mac';
   const backBtn = r.action === 'dropped' && !r.restored
     ? `<div class="sub-foot"><button type="button" class="btn-chip primary mac-only" data-act="idea-restore" data-id="${esc(r.logId)}">放回灵感</button></div>`
-    : '';
+    : (r.action === 'added' && !r.by && r.addedRaw && !r.undone
+        ? `<div class="sub-foot"><button type="button" class="btn-chip" data-act="idea-undo-add" data-id="${esc(r.logId)}">撤回入箱</button></div>`
+        : '');
   return `<article class="sub-card glass clear">
     <div class="sub-card-top">
       <div class="sub-badges">
@@ -202,19 +209,19 @@ export function ideasResultsHtml(payload, filter, tools) {
     const logs = filterAutoLog(recent, f);
     const hasNarrowFilter = Boolean(f.source !== 'all' || f.project !== 'all' || String(f.q || '').trim());
     const summary = `<div class="sub-summary">
-      <span>${hasNarrowFilter ? `自动处理记录里找到 ${logs.length} 条（共 ${recent.length} 条）` : `DeepSeek 最近自动处理 ${recent.length} 条`}</span>
+      <span>${hasNarrowFilter ? `最近处理与回收站里找到 ${logs.length} 条（共 ${recent.length} 条）` : `最近处理与回收站共 ${recent.length} 条`}</span>
       <button type="button" class="lnk-inline" data-idea-reset="1">回到全部收件箱</button>
     </div>`;
     if (!logs.length) {
       return `${summary}<section class="sub-empty glass">
-        <p class="sub-empty-ttl">${recent.length ? '当前筛选下没有匹配的自动处理记录' : '还没有 DeepSeek 自动处理记录'}</p>
-        <p class="cap2">自动加进待办收件箱或自动判断不用做的条目会记在这里；删掉错的可以点「放回灵感」。</p>
+        <p class="sub-empty-ttl">${recent.length ? '当前筛选下没有匹配的记录' : '最近处理与回收站还是空的'}</p>
+        <p class="cap2">自动入待办、自动移除或手动删掉的条目会留在这里（最多 50 条）；删掉错的可以点「放回灵感」。</p>
       </section>`;
     }
-    return `${summary}<section class="sub-section" aria-label="DeepSeek 自动处理记录">
+    return `${summary}<section class="sub-section" aria-label="最近处理与回收站">
       <header class="sub-sec-hd">
-        <h2>DeepSeek 自动处理记录<span class="sub-sec-cnt">${logs.length}</span></h2>
-        <p class="sub-sec-desc">加进待办的在 TODO.md「收件箱」；自动删掉的点「放回灵感」就会回到收件箱且不再自动分拣</p>
+        <h2>最近处理与回收站<span class="sub-sec-cnt">${logs.length}</span></h2>
+        <p class="sub-sec-desc">加进待办的在 TODO.md「收件箱」；删掉的点「放回灵感」就会回到收件箱且不再自动分拣</p>
       </header>
       <div class="sub-grid ideas">${logs.map(r => autoRecordHtml(r, nowIso)).join('')}</div>
     </section>`;
@@ -243,10 +250,10 @@ export function ideasResultsHtml(payload, filter, tools) {
   }
 
   const autoSection = logs.length
-    ? `<section class="sub-section" aria-label="DeepSeek 自动处理记录">
+    ? `<section class="sub-section" aria-label="最近处理与回收站">
         <header class="sub-sec-hd">
-          <h2>DeepSeek 自动处理记录<span class="sub-sec-cnt">${logs.length}</span></h2>
-          <p class="sub-sec-desc">加进待办的已进 TODO.md「收件箱」；被自动删掉的可以直接在这里放回</p>
+          <h2>最近处理与回收站<span class="sub-sec-cnt">${logs.length}</span></h2>
+          <p class="sub-sec-desc">加进待办的已进 TODO.md「收件箱」；删掉的可以直接在这里放回</p>
         </header>
         <div class="sub-grid ideas">${logs.map(r => autoRecordHtml(r, nowIso)).join('')}</div>
       </section>`
@@ -290,7 +297,7 @@ export function ideasPage(payload, filter, tools) {
     ['sorting', '分拣中', counts.sorting, counts.sorting > 0 || f.status === 'sorting'],
     ['failed', '分拣失败', counts.failed, counts.failed > 0 || f.status === 'failed'],
     ['restored', '已放回', counts.restored, counts.restored > 0 || f.status === 'restored'],
-    ['auto', '自动处理记录', recent.length, recent.length > 0 || f.status === 'auto'],
+    ['auto', '已处理 / 可找回', recent.length, recent.length > 0 || f.status === 'auto'],
   ]
     .filter(([, , , show]) => show)
     .map(([k, label, n]) => `<button type="button" class="sub-pill" data-idea-status="${k}" aria-pressed="${f.status === k}">${label}<span class="cnt">${n}</span></button>`)

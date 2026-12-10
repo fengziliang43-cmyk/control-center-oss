@@ -1,4 +1,4 @@
-// 二期第 7 件「每周整理」（方案见 docs/每周整理方案-2026-11-15.md）：引擎每周日北京 20:00 叫一次；用户在飞书上点了卡片，引擎把回答交回来时也叫它。
+// 每周整理：引擎每周日北京 20:00 叫一次；用户在飞书上点了卡片，引擎把回答交回来时也叫它。
 // 定时那一轮：查看板和长项目卡 → 叫 agy 出建议（用户 11-15 定不套沙箱：跑前备份、拍快照，跑完 vault 有变动就停下报告，不自动还原）→ 发周报和「同意 / 不改」卡片。
 // 回答那一轮：同意的照四种改法写 vault（写之前核对原文没变），不改的记下，8 周内不再提。纯函数在 server/lib/weekly.mjs。
 // 用法：node scripts/weekly-tidy.mjs；引擎把这一轮的资料放在 AGENT_AUTOLOOP_CONTEXT 指的文件里，回执按它的 docs/protocol.md 打印。
@@ -208,11 +208,26 @@ async function scheduledRound() {
       mkdirSync(path.dirname(target), { recursive: true });
       copyFileSync(file, target);
     }
-    const before = snapshot(VAULT), agyStarted = Date.now();
-    const run = runAgy({
-      prompt: agyPrompt({ todoFile: TODO, cardFiles: agyCards.map(c => CARD(c.name)), outFile, inbox: findings.inbox.map(({ line, raw }) => ({ line, raw })) }),
-      cwd: VAULT, logName: 'weekly-' + stamp, model: MODELS.fast, timeoutMs: 60 * 60_000,
+    const workDir = path.join(runDir, 'work');
+    mkdirSync(workDir, { recursive: true, mode: 0o700 });
+    const workTodo = path.join(workDir, 'TODO.md');
+    copyFileSync(TODO, workTodo);
+    const workCards = agyCards.map(c => {
+      const dest = path.join(workDir, 'projects', `${c.name}.md`);
+      mkdirSync(path.dirname(dest), { recursive: true, mode: 0o700 });
+      copyFileSync(CARD(c.name), dest);
+      return dest;
     });
+    let run;
+    const before = snapshot(VAULT), agyStarted = Date.now();
+    try {
+      run = runAgy({
+        prompt: agyPrompt({ todoFile: workTodo, cardFiles: workCards, outFile, inbox: findings.inbox.map(({ line, raw }) => ({ line, raw })) }),
+        cwd: workDir, logName: 'weekly-' + stamp, model: MODELS.fast, timeoutMs: 60 * 60_000,
+      });
+    } finally {
+      rmSync(workDir, { recursive: true, force: true });
+    }
     const after = snapshot(VAULT);
     // 中控台自己在这段时间写的（用户在飞书上点卡片加了待办之类）核对得上就不算
     ({ files, self: selfChanged } = await agyChanges({ before, after, changes: changes(before, after), since: agyStarted - 60_000 }));

@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { DashboardAutomation, DashboardProcess } from "./collector.ts";
+import { config } from "../config.mjs";
 
 export type AgentSource = "codex" | "claude" | "antigravity" | "control-center";
 
@@ -35,9 +36,10 @@ type ProcessRow = {
 
 const CLAUDE_ROOT = join(homedir(), ".claude", "projects");
 const ANTIGRAVITY_ROOT = join(homedir(), ".gemini", "antigravity", "brain");
-const AUTOLOOP_HOME = join(homedir(), "Library", "Application Support", "local.control-center", "autoloop");
+const AUTOLOOP_HOME = config.autoloopHome;
 const AUTOLOOP_DB = join(AUTOLOOP_HOME, "hub.db");
 const AUTOLOOP_RULES = join(AUTOLOOP_HOME, "rules.json");
+const ISOLATED = !config.localIsDefault && !process.env.CC_SENTINEL_FIXTURE;
 
 const RECENT_WINDOW_MS = 24 * 3600 * 1000;
 const TAIL_BYTES = 256 * 1024;
@@ -159,12 +161,14 @@ function scanClaudeFile(file: string, id: string, mtimeMs: number, size: number,
   );
 }
 
-export function scanClaudeTasks(now: number, root = CLAUDE_ROOT): AgentTask[] {
-  if (!existsSync(root)) return [];
+export function scanClaudeTasks(now: number, root?: string): AgentTask[] {
+  if (root === undefined && ISOLATED) return [];
+  const baseRoot = root ?? CLAUDE_ROOT;
+  if (!existsSync(baseRoot)) return [];
   const found: Array<{ file: string; id: string; mtimeMs: number; size: number }> = [];
-  for (const dir of readdirSync(root, { withFileTypes: true })) {
+  for (const dir of readdirSync(baseRoot, { withFileTypes: true })) {
     if (!dir.isDirectory()) continue;
-    const dirPath = join(root, dir.name);
+    const dirPath = join(baseRoot, dir.name);
     let names: string[] = [];
     try {
       names = readdirSync(dirPath);
@@ -241,12 +245,14 @@ function scanAntigravityFile(file: string, id: string, mtimeMs: number, size: nu
   );
 }
 
-export function scanAntigravityTasks(now: number, root = ANTIGRAVITY_ROOT): AgentTask[] {
-  if (!existsSync(root)) return [];
+export function scanAntigravityTasks(now: number, root?: string): AgentTask[] {
+  if (root === undefined && ISOLATED) return [];
+  const baseRoot = root ?? ANTIGRAVITY_ROOT;
+  if (!existsSync(baseRoot)) return [];
   const found: Array<{ file: string; id: string; mtimeMs: number; size: number }> = [];
-  for (const dir of readdirSync(root, { withFileTypes: true })) {
+  for (const dir of readdirSync(baseRoot, { withFileTypes: true })) {
     if (!dir.isDirectory()) continue;
-    const file = join(root, dir.name, ".system_generated", "logs", "transcript.jsonl");
+    const file = join(baseRoot, dir.name, ".system_generated", "logs", "transcript.jsonl");
     try {
       const info = statSync(file);
       if (now - info.mtimeMs <= RECENT_WINDOW_MS) {

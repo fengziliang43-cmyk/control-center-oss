@@ -274,7 +274,23 @@ export function parseTodo(markdown) {
   return { sections, items };
 }
 
-export function buildView(parsed, { today, hints = {} } = {}) {
+function hintDateInZone(iso, timeZone) {
+  if (typeof iso !== 'string' || !iso) return null;
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return null;
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(ms));
+  } catch {
+    return null;
+  }
+}
+
+export function buildView(parsed, { today, hints = {}, timeZone = 'Asia/Shanghai' } = {}) {
   const items = (parsed && parsed.items) || [];
   // 网页按 key 找条目、存提示：标题只出现一次时 key 就是标题（以前存的提示照旧认）；
   // 同名的（两个项目各有一条「交初稿」）带上行号区分，不然点第二条会打开、改到第一条
@@ -331,8 +347,16 @@ export function buildView(parsed, { today, hints = {} } = {}) {
 
     let status = statusAuto;
     const hint = hints && Object.hasOwn(hints, key) ? hints[key] : null;
+    const todayIso = today?.year && today?.month && today?.day
+      ? `${today.year}-${String(today.month).padStart(2, '0')}-${String(today.day).padStart(2, '0')}`
+      : null;
+    const todayHintExpired = hint?.status === 'today'
+      && todayIso
+      && typeof hint.at === 'string'
+      && hintDateInZone(hint.at, timeZone) !== todayIso;
     if (
       hint &&
+      !todayHintExpired &&
       HINT_STATUSES.includes(hint.status) &&
       statusAuto !== 'done' &&
       statusAuto !== 'frozen'

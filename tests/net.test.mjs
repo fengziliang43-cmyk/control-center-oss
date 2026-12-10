@@ -7,8 +7,8 @@ import { handleSentinel } from '../server/sentinel-routes.mjs';
 const OTHER = '192.168.1.8';
 
 test('Host 只认本机地址', () => {
-  for (const h of ['127.0.0.1:4800', 'localhost:4800', 'LOCALHOST:4800']) assert.ok(hostAllowed(h, 4800), h);
-  for (const h of ['192.168.1.8:4800', '100.80.1.2:4800', 'evil.example:4800', '127.0.0.1:4801', '', undefined]) {
+  for (const h of ['127.0.0.1:4800', 'localhost:4800', 'LOCALHOST:4800', '[::1]:4800']) assert.ok(hostAllowed(h, 4800), h);
+  for (const h of ['192.168.1.8:4800', '100.80.1.2:4800', 'evil.example:4800', '127.0.0.1:4801', '[::1]:4801', '', undefined]) {
     assert.equal(hostAllowed(h, 4800), false, String(h));
   }
 });

@@ -1,4 +1,4 @@
-// 服务本身的几道保护：只监听本机（监听地址改成别的就不启动）、网页不让别的页面嵌进去、web/ 里的软链接指不到外面。端口 4876。
+// 服务本身的几道保护：只监听本机（监听地址改成别的就不启动）、网页不让别的页面嵌进去、web/ 里的软链接指不到外面。端口 14876。
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = 4876;
+const PORT = 14876;
 const base = `http://127.0.0.1:${PORT}`;
 const dir = mkdtempSync(path.join(tmpdir(), 'control-center-safety-'));
 const env = { ...process.env, CC_PORT: String(PORT), CC_FEISHU: '0', CC_AUTO_SORT: '0', CC_AUTOLOOP: '0', CC_TODO: path.join(dir, 'TODO.md'), CC_VAULT: dir, CC_LOCAL: path.join(dir, '.local') };
@@ -35,7 +35,7 @@ after(() => {
 });
 
 test('监听地址不是本机就不启动', () => {
-  const r = spawnSync(process.execPath, [path.join(root, 'server', 'server.mjs')], { env: { ...env, CC_PORT: '4877', CC_HOST: '0.0.0.0' }, encoding: 'utf8', timeout: 10_000 });
+  const r = spawnSync(process.execPath, [path.join(root, 'server', 'server.mjs')], { env: { ...env, CC_PORT: '14877', CC_HOST: '0.0.0.0' }, encoding: 'utf8', timeout: 10_000 });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /只监听本机地址/);
 });

@@ -1,6 +1,6 @@
 // 写文件的公共部分：.local/ 里的小 JSON、vault 里的 TODO.md 和记录，都是先写临时文件再改名，避免写一半。
 import { randomUUID } from 'node:crypto';
-import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { chmod, link, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 export async function readJson(file, fallback) {
@@ -16,7 +16,7 @@ export async function readJson(file, fallback) {
 // mode：只给自己读写的文件（比如网站密码、健康导出）传 0o600。
 // expect：写之前最后看一眼，文件内容还是 expect 才换（文件不存在当空串）；被别的程序改过就抛 code 为 CHANGED 的错。
 // 普通文件系统没有「比较并替换」，看一眼和改名之间还有极小的空当，只能尽量缩短：所以先写好临时文件，最后才看。
-export async function writeAtomic(file, text, { mode, expect } = {}) {
+export async function writeAtomic(file, text, { mode, expect, createOnly = false } = {}) {
   await mkdir(path.dirname(file), { recursive: true });
   const tmp = path.join(path.dirname(file), `.${path.basename(file)}.${randomUUID()}.tmp`);
   try {
@@ -29,7 +29,12 @@ export async function writeAtomic(file, text, { mode, expect } = {}) {
       });
       if (now !== expect) throw Object.assign(new Error('文件刚被别处改过'), { code: 'CHANGED' });
     }
-    await rename(tmp, file);
+    if (createOnly) {
+      await link(tmp, file); // 原子创建，目标在预览后出现时保留已有文件。
+      await rm(tmp, { force: true }).catch(() => {});
+    } else {
+      await rename(tmp, file);
+    }
   } catch (err) {
     await rm(tmp, { force: true }).catch(() => {});
     throw err;

@@ -481,6 +481,14 @@ export function healthView(parsed, now) {
 export function healthSummary(view) {
   const metrics = [];
 
+  if (view.stale && typeof view.ageHours === 'number' && Number.isFinite(view.ageHours)) {
+    metrics.push({
+      label: '导出距今',
+      value: Math.round(view.ageHours),
+      unit: '小时',
+    });
+  }
+
   if (view.sleep.avg !== null) {
     const avgMetric = {
       label: '平均睡眠',
@@ -537,6 +545,13 @@ export function healthSummary(view) {
 
   const weekSteps = view.steps.week.map(w => w.steps).filter(s => s !== null);
   if (weekSteps.length > 0) {
+    if (weekSteps.length < 7) {
+      metrics.push({
+        label: '有步数记录',
+        value: weekSteps.length,
+        unit: '天',
+      });
+    }
     metrics.push({
       label: '近 7 天每天步数',
       series: weekSteps,
@@ -544,73 +559,39 @@ export function healthSummary(view) {
     });
   }
 
-  if (view.restingHeartRate && view.restingHeartRate.yesterday !== null) {
-    const m = {
-      label: '静息心率',
-      value: view.restingHeartRate.yesterday,
-      unit: '次/分',
-    };
-    if (view.restingHeartRate.avg30 !== null) {
-      m.compare = view.restingHeartRate.avg30;
-      m.compareLabel = '30 天平均';
+  const valOf = s => (s ? (s.yesterday ?? s.lastKnown?.value ?? null) : null);
+
+  for (const [stat, label, unit] of [
+    [view.restingHeartRate, '静息心率', '次/分'],
+    [view.hrv, '心率变异性', '毫秒'],
+    [view.activeEnergy, '活动能量', '千卡'],
+  ]) {
+    const val = valOf(stat);
+    if (val !== null) {
+      const m = { label, value: val, unit };
+      if (stat.avg30 !== null) {
+        m.compare = stat.avg30;
+        m.compareLabel = '30 天平均';
+      }
+      metrics.push(m);
     }
-    metrics.push(m);
   }
 
-  if (view.hrv && view.hrv.yesterday !== null) {
-    const m = {
-      label: '心率变异性',
-      value: view.hrv.yesterday,
-      unit: '毫秒',
-    };
-    if (view.hrv.avg30 !== null) {
-      m.compare = view.hrv.avg30;
-      m.compareLabel = '30 天平均';
+  for (const [stat, label, unit] of [
+    [view.standHours, '站立时长', '小时'],
+    [view.distance, '步行跑步距离', '公里'],
+    [view.respiratoryRate, '睡眠呼吸率', '次/分'],
+  ]) {
+    const val = valOf(stat);
+    if (val !== null) {
+      metrics.push({ label, value: val, unit });
     }
-    metrics.push(m);
-  }
-
-  if (view.activeEnergy && view.activeEnergy.yesterday !== null) {
-    const m = {
-      label: '活动能量',
-      value: view.activeEnergy.yesterday,
-      unit: '千卡',
-    };
-    if (view.activeEnergy.avg30 !== null) {
-      m.compare = view.activeEnergy.avg30;
-      m.compareLabel = '30 天平均';
-    }
-    metrics.push(m);
-  }
-
-  if (view.standHours && view.standHours.yesterday !== null) {
-    metrics.push({
-      label: '站立时长',
-      value: view.standHours.yesterday,
-      unit: '小时',
-    });
-  }
-
-  if (view.distance && view.distance.yesterday !== null) {
-    metrics.push({
-      label: '步行跑步距离',
-      value: view.distance.yesterday,
-      unit: '公里',
-    });
-  }
-
-  if (view.respiratoryRate && view.respiratoryRate.yesterday !== null) {
-    metrics.push({
-      label: '睡眠呼吸率',
-      value: view.respiratoryRate.yesterday,
-      unit: '次/分',
-    });
   }
 
   if (metrics.length === 0) return null;
 
   return {
     period: `${addDays(view.anchor, -6)}~${view.anchor}`,
-    metrics,
+    metrics: metrics.slice(0, 20),
   };
 }

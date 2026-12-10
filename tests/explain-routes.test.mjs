@@ -1,5 +1,5 @@
 // 白话解读的接口：起一个假 DeepSeek，再起中控台服务指向它；汇总数字用 CC_SUMMARY_FIXTURE 指向的假文件。
-// 不碰真实钥匙串和真实 DeepSeek，CC_FEISHU=0 不连飞书。端口 4894（4895 飞书、4896–4899 其他测试在用）。
+// 不碰真实钥匙串和真实 DeepSeek，CC_FEISHU=0 不连飞书。端口 14894（14895 飞书、14896–14899 其他测试在用）。
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -12,7 +12,7 @@ import { EXPLAIN_MAX_TOKENS, REFS } from '../server/lib/explain.mjs';
 import { handleExplain } from '../server/explain-routes.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = 4894;
+const PORT = 14894;
 const base = `http://127.0.0.1:${PORT}`;
 const dir = mkdtempSync(path.join(tmpdir(), 'control-center-explain-'));
 const LOCAL = path.join(dir, '.local');

@@ -77,13 +77,14 @@ test('doneOf: 按项目分组排序，「没挂项目」永远在最后', () => 
   assert.equal(d.groups.at(-1).name, '没挂项目');
 });
 
-test('ideasOf: 去重、排除手动删除、统计写进记录与 50 条封顶标记', () => {
+test('ideasOf: 去重、排除手动删除、计入手动写进记录与 50 条封顶标记', () => {
   const r = rangeOf('this-week', Date.parse('2026-11-18T10:00:00+08:00'));
   const inbox = [
     { id: '1', createdAt: '2026-11-17T02:00:00.000Z', text: '重复那条', auto: { state: 'ask' } },
   ];
   const autoLog = [
     { at: '2026-11-17T02:01:00.000Z', createdAt: '2026-11-17T02:00:00.000Z', text: '重复那条', action: 'added' },
+    { at: '2026-11-17T02:30:00.000Z', createdAt: '2026-11-17T02:20:00.000Z', text: '手动记灵感', action: 'noted', by: 'mac' },
     { at: '2026-11-17T03:00:00.000Z', createdAt: '2026-11-17T02:50:00.000Z', text: '手动删', action: 'dropped', by: 'mac' },
     ...Array.from({ length: 48 }, (_, i) => ({
       at: '2026-11-01T00:00:00.000Z', createdAt: `2026-11-01T00:${String(i).padStart(2, '0')}:00.000Z`, text: `旧${i}`, action: 'dropped',
@@ -91,7 +92,7 @@ test('ideasOf: 去重、排除手动删除、统计写进记录与 50 条封顶�
   ];
   const keptText = '## 2026-11-17 保留一条\n\n内容\n## 2026-11-10 上周一条\n';
   const res = ideasOf({ inbox, autoLog, keptText }, r);
-  assert.equal(res.created, 2);
+  assert.equal(res.created, 3);
   assert.equal(res.auto, 1);
   assert.equal(res.kept, 1);
   assert.equal(res.waiting, 1);
@@ -169,6 +170,14 @@ test('recapSummary / recapHash / parseRecapReply: 脱敏、指纹稳定与回答
   const raw = JSON.stringify(s1);
   assert.ok(!raw.includes('机密标题甲'));
   assert.ok(!raw.includes('机密项目乙'));
+  assert.equal(s1.days, 7);
+  assert.equal(s1.ideas.waiting, null);
+  assert.equal(s1.ideas.logCapped, false);
+  const openView = { ...view, range: rangeOf('this-week', Date.parse('2026-11-18T10:00:00+08:00')), ideas: { ...view.ideas, logCapped: true } };
+  const sOpen = recapSummary(openView);
+  assert.equal(sOpen.days, 3);
+  assert.equal(sOpen.ideas.waiting, 1);
+  assert.equal(sOpen.ideas.logCapped, true);
   assert.equal(recapHash(s1), recapHash(recapSummary(view)));
   assert.notEqual(recapHash(s1), recapHash({ ...s1, done: { ...s1.done, total: 9 } }));
 

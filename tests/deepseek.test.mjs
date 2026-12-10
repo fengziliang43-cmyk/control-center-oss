@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   PRICE, costYuan, estimateMaxYuan, monthKey, canSpend, buildSortMessages, buildFollowupMessages, followupPrompt,
-  parseSortReply, parseDecision, privateWhy, sensitiveWhy, SORT_MAX_TOKENS, FOLLOWUP_MAX, FOLLOWUP_MAX_CHARS,
+  parseSortReply, parseDecision, preSendSensitiveWhy, privateWhy, sensitiveWhy, SORT_MAX_TOKENS, FOLLOWUP_MAX, FOLLOWUP_MAX_CHARS,
 } from '../server/lib/deepseek.mjs';
 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
@@ -186,4 +186,12 @@ test('privateWhy：身份证号、手机号、住院号、床号、「姓名：�
   }
   assert.match(privateWhy('普通一句', '追问里有 13912345678'), /手机号/);
   assert.equal(privateWhy('', null, undefined), null);
+});
+
+test('preSendSensitiveWhy：只在前置拦账号密码与健康用药，不误拦普通医学笔记或常规小事', () => {
+  assert.match(preSendSensitiveWhy('我的邮箱密码临时改一下'), /账号密码/);
+  assert.match(preSendSensitiveWhy('今晚记得吃药并测血压'), /健康或用药/);
+  assert.equal(preSendSensitiveWhy('给房东转账三千'), null);
+  assert.equal(preSendSensitiveWhy('诊断学第三章看完了'), null);
+  assert.equal(preSendSensitiveWhy('', null, undefined), null);
 });

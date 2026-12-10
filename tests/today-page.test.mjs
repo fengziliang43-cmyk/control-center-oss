@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pickToday, todayHeadline, projectCounts } from '../web/today-page.js';
 
-test('pickToday: 今天和过期待核按时间、无时间在后，再排主线、顺手、助手和完成', () => {
+test('pickToday: 今天和过期待核按时间、无时间在后，再排主线、顺手和助手，排除已完成', () => {
   const items = [
     { key: 'done', tier: 'main', status: 'done' },
     { key: 'assist', tier: 'main', status: 'assist' },
@@ -14,7 +14,7 @@ test('pickToday: 今天和过期待核按时间、无时间在后，再排主线
     { key: 'timed-overdue', tier: 'main', status: 'overdue', time: '10:00' },
   ];
   const before = structuredClone(items);
-  assert.deepEqual(pickToday(items, 20).map(t => t.key), ['early', 'timed-overdue', 'late', 'overdue', 'main', 'side', 'assist', 'done']);
+  assert.deepEqual(pickToday(items, 20).map(t => t.key), ['early', 'timed-overdue', 'late', 'overdue', 'main', 'side', 'assist']);
   assert.deepEqual(pickToday(items).map(t => t.key), ['early', 'timed-overdue', 'late', 'overdue', 'main']);
   assert.deepEqual(items, before);
 });

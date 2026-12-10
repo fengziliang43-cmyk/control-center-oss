@@ -1,7 +1,7 @@
 // 本机页的纯函数测试（web/local-page.js）：只拼字符串，不依赖浏览器 DOM。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { localPage, localProblems, rulesSheet } from '../web/local-page.js';
+import { localPage, localProblems, localSummary, rulesSheet } from '../web/local-page.js';
 
 const SAMPLE = {
   generatedAt: '2026-11-14T14:10:00.000Z',
@@ -97,6 +97,18 @@ test('localProblems: 表内文案、动态数量、未知摘要和后台读不�
   assert.deepEqual(problems[5], { title: '新问题', why: '', todo: '', since: null });
   assert.deepEqual(problems[6], { title: '后台有一项读不到', why: '读不到：storage、tasks', todo: '刷新一下；还读不到就重开中控台。', since: null });
   assert.deepEqual(localProblems(healthy(), SENTINEL, null, NOW), []);
+  assert.deepEqual(localProblems(healthy(), { health: { codexApp: false, codexRecords: false, storageSnapshot: true } }, null, NOW), []);
+  const onlyCodexClosed = localSummary(healthy(), { health: { codexApp: false, codexRecords: false, storageSnapshot: true } });
+  assert.equal(onlyCodexClosed.attention, 0);
+  assert.equal(onlyCodexClosed.label, '一切正常');
+  const feishuBroken = localSummary(healthy(), SENTINEL, null, { configured: true, connected: false, error: '连接断了' });
+  assert.equal(feishuBroken.attention, 1);
+  assert.deepEqual(localProblems(healthy(), SENTINEL, null, NOW, { configured: true, connected: false, error: '连接断了' }), [{
+    title: '飞书机器人没连上',
+    why: '连接断了',
+    todo: '点下面「引擎」卡片里的飞书状态查看原因，网络恢复后会自动重连。',
+    since: null,
+  }]);
 });
 
 test('need: 展开首项、复制句子及更多问题；正常状态与无 todo', () => {
@@ -194,6 +206,7 @@ test('engine: 在线三格、飞书设置入口、规则与底栏；离线与有
   assert.ok(engine.includes('没回应 · 连不上（超时）'));
   assert.ok(!engine.includes('class="stats"'));
   assert.ok(!engine.includes('data-act="rules"'));
+  assert.ok(engine.includes('data-act="feishu"'));
 });
 
 test('disk: 两个 SVG circle、总容量计算、80% 和 90% 变色阈值', () => {

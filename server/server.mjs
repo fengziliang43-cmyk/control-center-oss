@@ -3,8 +3,14 @@
 import http from 'node:http';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { config } from './config.mjs';
+
+const nodeMajor = Number(process.versions.node.split('.')[0]);
+if (!Number.isFinite(nodeMajor) || nodeMajor < 24) {
+  console.error(`中控台需要 Node.js 24 或更高版本（当前是 v${process.versions.node}），请升级 Node 后重试`);
+  process.exit(1);
+}
 import { readJson, updateJson } from './lib/store.mjs';
 import { nowIn } from './lib/clock.mjs';
 import { parseTodo, buildView, HINT_STATUSES } from './lib/todo.mjs';
@@ -24,12 +30,13 @@ import { handleWardrobe } from './wardrobe-routes.mjs';
 import { handleWeather } from './weather-routes.mjs';
 import { handleSkills } from './skills-routes.mjs';
 import { approvalClick, listIdeasOnFeishu, sendIdeaCard, sendTodoCard, startApprovals } from './approvals.mjs';
-import { autoStatus, dropIdea, kickAutoSort, restoreDropped, startAutoSort } from './idea-auto.mjs';
+import { autoStatus, dropIdea, kickAutoSort, restoreDropped, startAutoSort, undoAutoAdded } from './idea-auto.mjs';
 import { hostAllowed, isLoopback } from './lib/net.mjs';
 import { teeConsole } from './lib/logs.mjs';
 
 if (config.logDir) teeConsole(config.logDir, 'server-history');
 
+const INSTANCE = createHash('sha256').update(`${config.root}\0${config.localDir}`).digest('hex').slice(0, 12);
 const IDEAS = path.join(config.localDir, 'ideas.json');
 const HINTS = path.join(config.localDir, 'hints.json');
 const MAX_BODY = 16 * 1024;
@@ -62,15 +69,21 @@ async function readForView(file, fallback) {
 
 async function readTodo(now) {
   try {
-    const [text, info, hints] = await Promise.all([
-      readFile(config.todoPath, 'utf8'), stat(config.todoPath), readForView(HINTS, {}),
+    const pad2 = n => String(n).padStart(2, '0');
+    const [text, info, hints, recordText] = await Promise.all([
+      readFile(config.todoPath, 'utf8'),
+      stat(config.todoPath),
+      readForView(HINTS, {}),
+      readFile(path.join(config.vaultDir, 'archive', '行动记录.md'), 'utf8').catch(() => ''),
     ]);
     const parsed = parseTodo(text);
-    const items = buildView(parsed, { today: { month: now.month, day: now.day }, hints });
+    const items = buildView(parsed, { today: { year: now.year, month: now.month, day: now.day }, hints, timeZone: config.timeZone });
     const agenda = agendaFrom(items, now); // 用看板视图的条目：key 和待办卡片一致（同名的带行号）
-    return { ok: true, path: config.todoPath, mtime: info.mtime.toISOString(), items, agenda };
+    const todayPrefix = `- ${now.year}-${pad2(now.month)}-${pad2(now.day)}：`;
+    const doneToday = recordText.split(/\r?\n/).filter(l => l.startsWith(todayPrefix) && l.includes('勾掉「')).length;
+    return { ok: true, path: config.todoPath, mtime: info.mtime.toISOString(), items, agenda, doneToday };
   } catch (err) {
-    return { ok: false, path: config.todoPath, error: { code: err.code || 'ERROR', message: err.message }, items: [], agenda: [] };
+    return { ok: false, path: config.todoPath, error: { code: err.code || 'ERROR', message: err.message }, items: [], agenda: [], doneToday: 0 };
   }
 }
 
@@ -83,7 +96,7 @@ async function overview() {
       return { enabled: config.autoSort, since: null, recent: [] };
     }),
   ]);
-  return { now, name: config.name, todo, ideas, autoSort, apple, vaultDir: config.vaultDir };
+  return { now, name: config.name, todo, ideas, autoSort, apple, vaultDir: config.vaultDir, demo: process.env.CC_DEMO === '1' };
 }
 
 function send(res, status, body) {
@@ -140,8 +153,8 @@ async function route(req, res) {
     if (!(req.headers['content-type'] || '').startsWith('application/json')) throw new HttpError(415, 'json only');
   }
 
-  // 启动器靠这个认出「中控台已经在跑」
-  if (p === '/api/health' && req.method === 'GET') return send(res, 200, { service: 'control-center' });
+  // 启动器靠这个认出「中控台已经在跑」与是不是同一个工程实例
+  if (p === '/api/health' && req.method === 'GET') return send(res, 200, { ok: true, service: 'control-center', instance: INSTANCE });
   if (p === '/api/overview' && req.method === 'GET') return send(res, 200, await overview(req));
 
   // 原哨塔：服务启停、存储体检、后台运行
@@ -184,6 +197,14 @@ async function route(req, res) {
   if (back && req.method === 'POST') {
     if (!isLoopback(req.socket?.remoteAddress)) throw new HttpError(403, '只能在 Mac 上操作');
     const restored = await restoreDropped(back[1]);
+    if (!restored) throw new HttpError(404, 'not found');
+    return send(res, 200, restored);
+  }
+  // 撤回自动加进 TODO.md 收件箱的条目（不记行动记录，退回灵感收件箱）
+  const undo = p.match(/^\/api\/ideas\/auto\/([\w-]{1,64})\/undo$/);
+  if (undo && req.method === 'POST') {
+    if (!isLoopback(req.socket?.remoteAddress)) throw new HttpError(403, '只能在 Mac 上操作');
+    const restored = await undoAutoAdded(undo[1]);
     if (!restored) throw new HttpError(404, 'not found');
     return send(res, 200, restored);
   }
@@ -233,12 +254,36 @@ if (!['127.0.0.1', '::1', 'localhost'].includes(config.host)) {
   process.exit(1);
 }
 
-http.createServer(handle).listen(config.port, config.host, async () => {
+const srv = http.createServer(handle);
+srv.on('error', err => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`端口 ${config.port} 已被占用（可能已有中控台在跑，或设 CC_PORT 换个端口），没启动`);
+  } else {
+    console.error('中控台启动失败：', err.message);
+  }
+  process.exit(1);
+});
+srv.listen(config.port, config.host, async () => {
   console.log(`中控台已启动：http://${config.host}:${config.port}`);
   // 飞书上批灵感和待办：先把上次处理到一半的记下来，再收点击
   await startApprovals({ channel: feishuChannel, readTodo: todoForFeishu }).catch(err => console.error('批奏折起不来：', err.message));
-  // 新灵感自动分拣：记下就分，每 30 秒再看一眼兜底。飞书上记的判成「等你定」就发卡片
-  startAutoSort({ onAsk: sendIdeaCard });
+  // 新灵感自动分拣：记下就分，每 30 秒再看一眼兜底。飞书上记的判成「等你定」就发卡片，自动处理或失败回一句短提醒
+  startAutoSort({
+    onAsk: sendIdeaCard,
+    onNotify: async ({ idea, kind, title, code }) => {
+      if (!(await feishuChannel.ready())) return;
+      const msg = kind === 'added'
+        ? `已把「${title}」自动加进 TODO.md 收件箱（错的话回 Mac 可无痕撤回）。`
+        : kind === 'dropped'
+          ? `判断「${title}」不用做，已从灵感移除（可在 Mac 最近处理与回收站放回）。`
+          : kind === 'pre-sensitive'
+            ? '这条涉及敏感内容，未发给 DeepSeek，已留在 Mac 收件箱等你定。'
+            : kind === 'failed'
+              ? `这条自动分拣没成功（${code === 'BUDGET' ? '本月 DeepSeek 预算到上限' : code === 'TIMEOUT' ? 'DeepSeek 思考超时' : code === 'BAD_REPLY' ? 'DeepSeek 返回格式不对' : '暂不可用'}），已留在 Mac 收件箱，可回 Mac 手动处理。`
+              : null;
+      if (msg) await feishuChannel.pushText(msg, `auto-${kind}-${idea.id}`);
+    },
+  });
   // 手机入口：飞书机器人（钥匙串里有 App ID 和 Secret 才连）
   startFeishuBot({
     readTodo: todoForFeishu,

@@ -1,16 +1,16 @@
 // 灵感自动分拣：起一个假 DeepSeek，再起中控台服务指向它，走一遍「记灵感 → 自动分拣 → 直接加待办 / 直接删 / 留给决定 → 放回」。
-// 不碰真实钥匙串和真实 DeepSeek（设了 CC_DEEPSEEK_KEY），TODO.md 用临时目录里的副本。端口 4893。
+// 不碰真实钥匙串和真实 DeepSeek（设了 CC_DEEPSEEK_KEY），TODO.md 用临时目录里的副本。端口 14893。
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = 4893;
+const PORT = 14893;
 const base = `http://127.0.0.1:${PORT}`;
 const dir = mkdtempSync(path.join(tmpdir(), 'control-center-auto-'));
 const TODO = path.join(dir, 'TODO.md');
@@ -21,12 +21,13 @@ const HALF_ID = 'half-done-idea';
 // 按灵感原文决定假 DeepSeek 怎么回
 const REPLIES = {
   '给中控台加个夜间模式开关': { kind: 'todo', title: '中控台夜间开关', body: '放在顶栏', reason: '具体小事', project: '示例项目甲', report: '', decide: 'auto', ask_why: '' },
-  '今天天气不错': { kind: 'note', title: '天气', body: '', reason: '随口一句', project: '', report: '用户说天气不错。', decide: 'auto', ask_why: '' },
+  '今天天气不错': { kind: 'note', title: '天气', body: '', reason: '随口一句', project: '', report: '', decide: 'auto', ask_why: '' },
   '要不要把量化转实盘': { kind: 'todo', title: '量化转实盘', body: '', reason: '要做的事', project: '', report: '', decide: 'ask', ask_why: '涉及真钱，要你定' },
   '没写 decide 的灵感': { kind: 'todo', title: '某件事', body: '', reason: '', project: '', report: '' },
   '给房东转账三千': { kind: 'todo', title: '转账', body: '', reason: '清楚的小事', project: '', report: '', decide: 'auto', ask_why: '' },
   '把旧简历都删掉算了': { kind: 'note', title: '旧简历', body: '', reason: '随口一句', project: '', report: '用户想删旧简历。', decide: 'auto', ask_why: '' },
   '关机时发的灵感': { kind: 'todo', title: '关机时的事', body: '', reason: '', project: '', report: '', decide: 'ask', ask_why: '要你定' },
+  '以后可以给中控台做一个按月统计误判率的小面板用来调优': { kind: 'note', title: '误判率统计面板', body: '', reason: '随口说说', project: '中控台', report: '建议统计放回次数用来调优提示词。', decide: 'auto', ask_why: '' },
 };
 let fake, server, calls = 0;
 
@@ -95,11 +96,11 @@ test('清楚的小事：不用点，直接加进 TODO.md 收件箱（带项目�
   assert.deepEqual([rec.action, rec.title, rec.text], ['added', '中控台夜间开关', '给中控台加个夜间模式开关']);
 });
 
-test('没价值的随口记录：直接删掉，记录里留着汇报；能放回收件箱，放回的不再自动分拣', async () => {
+test('没价值的随口记录：直接删掉，记录里留着原话；能放回收件箱，放回的不再自动分拣', async () => {
   const idea = (await json('POST', `${base}/api/ideas`, { text: '今天天气不错' })).body;
   await waitFor(() => !ideas().some(i => i.id === idea.id), '灵感被删掉');
   const rec = (await overview()).autoSort.recent.find(r => r.text === '今天天气不错');
-  assert.deepEqual([rec.action, rec.report], ['dropped', '用户说天气不错。']);
+  assert.deepEqual([rec.action, rec.text], ['dropped', '今天天气不错']);
 
   const n = calls;
   const back = await json('POST', `${base}/api/ideas/auto/${rec.logId}/restore`, {});
@@ -209,4 +210,49 @@ test('Mac 上删掉的灵感：先记原文再删（by: mac），在自动处理
   const back = await json('POST', `${base}/api/ideas/auto/${rec.logId}/restore`, {});
   assert.equal(back.status, 200);
   assert.ok(ideas().some(i => i.id === rec.logId && i.text === 'Mac 上手删的灵感' && i.auto?.state === 'restored'));
+});
+
+test('高敏（账号密码/吃药）前置拦截不发 DeepSeek；长/关联项目的 note 强转 ask；自动入箱支持无痕撤回且记录超过10条全露出', async () => {
+  const beforeCalls = calls;
+  const pwd = (await json('POST', `${base}/api/ideas`, { text: '记一下邮箱密码临时改掉' })).body;
+  const pwdKept = await waitFor(() => ideas().find(i => i.id === pwd.id && i.auto), '密码前置拦截');
+  assert.equal(pwdKept.auto.state, 'ask');
+  assert.match(pwdKept.auto.askWhy, /不自动发给 DeepSeek/);
+  assert.equal(calls, beforeCalls, '账号密码不发给 DeepSeek');
+
+  const longNote = (await json('POST', `${base}/api/ideas`, { text: '以后可以给中控台做一个按月统计误判率的小面板用来调优' })).body;
+  const noteKept = await waitFor(() => ideas().find(i => i.id === longNote.id && i.auto), '长想法拦截');
+  assert.equal(noteKept.auto.state, 'ask');
+  assert.match(noteKept.auto.askWhy, /内容较长或关联了项目/);
+
+  // 测试无痕撤回自动入箱
+  REPLIES['明早买咖啡豆'] = { kind: 'todo', title: '买咖啡豆', body: '', reason: '清楚小事', project: '', report: '', decide: 'auto', ask_why: '' };
+  const addRecIdea = (await json('POST', `${base}/api/ideas`, { text: '明早买咖啡豆' })).body;
+  await waitFor(() => !ideas().some(i => i.id === addRecIdea.id), '咖啡豆自动入箱');
+  assert.ok(readFileSync(TODO, 'utf8').includes('**买咖啡豆**'));
+  const addedEntry = (await overview()).autoSort.recent.find(r => r.text === '明早买咖啡豆' && r.action === 'added');
+  assert.ok(addedEntry);
+
+  const beforeUndo = readFileSync(TODO, 'utf8');
+  writeFileSync(TODO, beforeUndo.replace(addedEntry.addedRaw, `${addedEntry.addedRaw}\n${addedEntry.addedRaw}`));
+  const ambiguous = readFileSync(TODO, 'utf8');
+  const refused = await json('POST', `${base}/api/ideas/auto/${addedEntry.logId}/undo`, {});
+  assert.equal(refused.status, 409);
+  assert.equal(readFileSync(TODO, 'utf8'), ambiguous);
+  writeFileSync(TODO, beforeUndo);
+
+  const undo = await json('POST', `${base}/api/ideas/auto/${addedEntry.logId}/undo`, {});
+  assert.equal(undo.status, 200);
+  assert.ok(!readFileSync(TODO, 'utf8').includes('**买咖啡豆**'), '撤回后已从 TODO.md 移除');
+  const recordPath = path.join(dir, 'archive', '行动记录.md');
+  assert.ok(!existsSync(recordPath) || !readFileSync(recordPath, 'utf8').includes('买咖啡豆'), '不记入行动记录');
+  assert.ok(ideas().some(i => i.id === addedEntry.logId && i.auto?.state === 'restored'), '退回灵感收件箱');
+
+  // 制造超过 10 条自动记录，验证 recent 不再被 slice(0, 10) 截断
+  for (let k = 0; k < 10; k++) {
+    const it = (await json('POST', `${base}/api/ideas`, { text: `手动删第${k}条` })).body;
+    await fetch(`${base}/api/ideas/${it.id}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' } });
+  }
+  const ov = await overview();
+  assert.ok(ov.autoSort.recent.length > 10, `recent 应大于 10 条，实际 ${ov.autoSort.recent.length}`);
 });

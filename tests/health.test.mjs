@@ -189,12 +189,33 @@ test('给 DeepSeek 的汇总：只有数字和指标名，过得了 checkSummary
   assert.deepEqual(checkSummary('health', s), s);
 });
 
+test('给 DeepSeek 的汇总：数据过时附导出距今、步数不足 7 天附天数、次要指标昨天缺值回退 lastKnown', () => {
+  const staleView = {
+    anchor: '2026-11-02',
+    ageHours: 48.6,
+    stale: true,
+    sleep: { avg: 400, prevAvg: null, nights: [{ asleep: 400 }], counted: 1, avgDeep: null, avgRem: null },
+    steps: {
+      week: [{ date: '2026-11-01', steps: 4820 }, { date: '2026-11-02', steps: null }],
+      yesterday: 4820,
+      avg30: null,
+    },
+    hrv: { yesterday: null, lastKnown: { value: 44, date: '2026-10-31' }, avg30: 42 },
+  };
+  const s = healthSummary(staleView);
+  assert.ok(s.metrics.some(m => m.label === '导出距今' && m.value === 49 && m.unit === '小时'));
+  assert.ok(s.metrics.some(m => m.label === '有步数记录' && m.value === 1 && m.unit === '天'));
+  assert.ok(s.metrics.some(m => m.label === '心率变异性' && m.value === 44 && m.unit === '毫秒' && m.compare === 42));
+  assert.deepEqual(checkSummary('health', s), s);
+});
+
 test('给 DeepSeek 的汇总：缺哪项就不报哪项；什么都没有返回 null', () => {
   const stepsOnly = healthSummary(healthView(parseHealthExport(mini({ starts: [], ends: [], types: [] })), NOW));
   assert.deepEqual(stepsOnly, {
     period: '2026-10-27~2026-11-02',
     metrics: [
       { label: '昨天步数', value: 4820, unit: '步' },
+      { label: '有步数记录', value: 1, unit: '天' },
       { label: '近 7 天每天步数', series: [4820], unit: '步' },
     ],
   });

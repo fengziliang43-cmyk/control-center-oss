@@ -1,4 +1,4 @@
-// 回顾页（三期第 3 件，方案 docs/三期后五件方案-2026-11-17.md）：GET /api/recap?range=… 与 POST /api/recap/say。
+// 回顾页：GET /api/recap?range=… 与 POST /api/recap/say。
 // 只读各现有数据源；DeepSeek 总结按指纹存在 .local/deepseek-recap.json，只发汇总数字。
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -6,7 +6,9 @@ import { config } from './config.mjs';
 import { hubState } from './autoloop.mjs';
 import { DeepseekError, callDeepseek } from './deepseek-call.mjs';
 import { readSchedules } from './local-routes.mjs';
+import { nowIn } from './lib/clock.mjs';
 import { parseHealthExport } from './lib/health.mjs';
+import { buildView, parseTodo } from './lib/todo.mjs';
 import { coveredFrom, scheduleStats } from './lib/local.mjs';
 import { isLoopback } from './lib/net.mjs';
 import {
@@ -94,11 +96,13 @@ async function readEngineRuns(from) {
 
 async function computeRecap(range, now = Date.now()) {
   const r = rangeOf(range, now);
-  const [doneText, keptText, inbox, autoObj, healthHist, screenParsed, engine] = await Promise.all([
+  const [doneText, keptText, inbox, autoObj, todoText, hintsObj, healthHist, screenParsed, engine] = await Promise.all([
     readText(path.join(config.vaultDir, 'archive', '行动记录.md')),
     readText(path.join(config.vaultDir, 'archive', '灵感记录.md')),
     safeReadJson(path.join(config.localDir, 'ideas.json'), []),
     safeReadJson(path.join(config.localDir, 'idea-auto.json'), {}),
+    readText(config.todoPath),
+    safeReadJson(path.join(config.localDir, 'hints.json'), {}),
     readHealthHistory(),
     readParsedScreen(),
     readEngineRuns(r.from),
@@ -106,6 +110,17 @@ async function computeRecap(range, now = Date.now()) {
 
   const done = doneOf(doneText, r);
   const ideas = ideasOf({ inbox, autoLog: autoObj?.log ?? [], keptText }, r);
+  const clockNow = nowIn(config.timeZone, new Date(now));
+  const todoItems = todoText ? buildView(parseTodo(todoText), {
+    today: { year: clockNow.year, month: clockNow.month, day: clockNow.day },
+    hints: hintsObj,
+    timeZone: config.timeZone,
+  }) : [];
+  const cleanup = {
+    inbox: todoItems.filter(t => t.tier === 'inbox' && t.status !== 'done').length,
+    overdue: todoItems.filter(t => t.status === 'overdue').length,
+    waitingIdeas: ideas.waiting,
+  };
   const health = healthOf(healthHist, r);
   const screen = screenOf(screenParsed, r);
   const auto = {
@@ -122,9 +137,10 @@ async function computeRecap(range, now = Date.now()) {
   };
 
   const view = {
-    range: { range: r.range, key: r.key, label: r.label, closed: r.closed, from: r.from, to: r.to },
+    range: { range: r.range, key: r.key, label: r.label, closed: r.closed, days: r.days, from: r.from, to: r.to },
     done,
     ideas,
+    cleanup,
     health,
     screen,
     auto,

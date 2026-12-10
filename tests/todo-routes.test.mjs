@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { parseTodo } from '../server/lib/todo.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = 4899;
+const PORT = 14899;
 const base = `http://127.0.0.1:${PORT}`;
 const dir = mkdtempSync(path.join(tmpdir(), 'control-center-todo-'));
 const TODO = path.join(dir, 'TODO.md');
@@ -93,6 +93,16 @@ test('改分量：确认后挪到别的小节', async () => {
   const done = await post('/api/todo/apply', { ...op, baseHash: pre.body.baseHash });
   assert.equal(done.status, 200);
   assert.equal(parseTodo(readFileSync(TODO, 'utf8')).items.find(i => i.title === '示例等待').tier, 'side');
+});
+
+test('排期：预览不写文件，确认后改写下一步时间', async () => {
+  const op = { op: 'schedule', ...ref('示例等待'), date: '12-10', time: '14:30' };
+  const pre = await post('/api/todo/preview', op);
+  assert.equal(pre.status, 200);
+  assert.ok(pre.body.summary.includes('示例等待'));
+  const done = await post('/api/todo/apply', { ...op, baseHash: pre.body.baseHash });
+  assert.equal(done.status, 200);
+  assert.ok(readFileSync(TODO, 'utf8').includes('12-10 14:30'));
 });
 
 test('加入收件箱：第一次会建「收件箱」一节', async () => {
@@ -190,6 +200,10 @@ test('带上灵感编号：写好后服务端顺手删掉这条灵感，不靠�
   assert.ok(!ideas().some(i => i.id === other.id));
   assert.ok(readFileSync(TODO, 'utf8').includes('**灵感变待办**'));
 
+  const autoLog = JSON.parse(readFileSync(path.join(dir, '.local', 'idea-auto.json'), 'utf8')).log ?? [];
+  assert.ok(autoLog.some(e => e.text === '要写进记录的灵感' && e.action === 'noted' && e.by === 'mac'));
+  assert.ok(autoLog.some(e => e.text === '要加入待办的灵感' && e.action === 'added' && e.by === 'mac'));
+
   // 这条灵感已经不在了也算成功：要写的已经写好了
   const gone = { op: 'add', title: '灵感已经没了', body: '', ideaId: 'no-such-idea' };
   const preGone = await post('/api/todo/preview', gone);
@@ -205,4 +219,22 @@ test('多余字段、乱写的操作、外站来源、不是 JSON 都被拒绝',
   assert.equal((await post('/api/todo/preview', { op: 'move', ...ref('跨行的事'), toTier: 'inbox' })).status, 400);
   assert.equal((await post('/api/todo/preview', { op: 'complete', ...ref('跨行的事') }, { Origin: 'http://evil.example' })).status, 403);
   assert.equal((await fetch(`${base}/api/todo/preview`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' })).status, 415);
+});
+
+test('初始化空白 TODO.md：已有文件拒绝，没有时先预览再创建', async () => {
+  const already = await post('/api/todo/preview', { op: 'init' });
+  assert.equal(already.status, 409);
+
+  const saved = readFileSync(TODO, 'utf8');
+  rmSync(TODO);
+  try {
+    const pre = await post('/api/todo/preview', { op: 'init' });
+    assert.equal(pre.status, 200);
+    assert.ok(!existsSync(TODO), '预览不新建文件');
+    const done = await post('/api/todo/apply', { op: 'init', baseHash: pre.body.baseHash });
+    assert.equal(done.status, 200);
+    assert.ok(readFileSync(TODO, 'utf8').includes('## 主线'));
+  } finally {
+    writeFileSync(TODO, saved);
+  }
 });

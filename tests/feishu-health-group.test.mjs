@@ -1,6 +1,6 @@
 // 快捷指令经飞书自定义机器人把健康导出发进群，Mac 自动收：假飞书 + 真服务。
 // 重点：成功了不说话，只有第一次连上和出问题才到单聊说一声；别的群、人在群里说的话都不理；Mac 睡着时发的醒来能补上。
-// 全是假数据，不碰钥匙串和真飞书。端口 4891。
+// 全是假数据，不碰钥匙串和真飞书。端口 14891。
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { createFakeFeishu } from './fixtures/fake-feishu.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = 4891;
+const PORT = 14891;
 const base = `http://127.0.0.1:${PORT}`;
 const dir = mkdtempSync(path.join(tmpdir(), 'control-center-health-group-'));
 const LOCAL = path.join(dir, '.local');
@@ -33,6 +33,21 @@ const groupHistory = { [GROUP]: [] };
 const feishu = createFakeFeishu({ app: APP, owner: OWNER, chat: CHAT, groupHistory });
 const { replies, pushed, historyQueries, groupEvent, event, push, acksFor } = feishu;
 let server;
+const serverLogs = [];
+function collectLogs(child) {
+  const push = chunk => {
+    for (const line of String(chunk).split('\n')) {
+      if (line.trim()) {
+        serverLogs.push(line);
+        if (serverLogs.length > 30) serverLogs.shift();
+      }
+    }
+  };
+  child.stdout?.on('data', push);
+  child.stderr?.on('data', push);
+  child.on('exit', (code, sig) => serverLogs.push(`exited code=${code} sig=${sig}`));
+  return child;
+}
 
 const pause = ms => new Promise(r => setTimeout(r, ms));
 async function waitFor(check, what, ms = 8000) {
@@ -41,7 +56,8 @@ async function waitFor(check, what, ms = 8000) {
     if (v) return v;
     await pause(40);
   }
-  throw new Error(`等不到：${what}`);
+  const tail = serverLogs.length ? `\n子进程日志：\n${serverLogs.join('\n')}` : '';
+  throw new Error(`等不到：${what}${tail}`);
 }
 const state = () => JSON.parse(readFileSync(STATE_FILE, 'utf8'));
 const seen = id => () => (state().seen ?? []).includes(id);
@@ -55,14 +71,14 @@ before(async () => {
   mkdirSync(LOCAL, { recursive: true });
   writeFileSync(STATE_FILE, JSON.stringify({ owner: OWNER, chatId: CHAT, lastTime: Date.now() - 3_600_000, seen: [] }));
   copyFileSync(path.join(root, 'tests', 'fixtures', 'todo-sample.md'), path.join(dir, 'TODO.md'));
-  server = spawn(process.execPath, [path.join(root, 'server', 'server.mjs')], {
+  server = collectLogs(spawn(process.execPath, [path.join(root, 'server', 'server.mjs')], {
     env: {
       ...process.env, CC_PORT: String(PORT), CC_LOCAL: LOCAL, CC_TODO: path.join(dir, 'TODO.md'), CC_VAULT: dir, CC_DEEPSEEK_KEY: '',
       CC_APPLE: path.join(dir, 'apple'), CC_AUTOLOOP: '0', CC_AUTO_SORT: '0',
       CC_FEISHU_BASE: feishu.url, CC_FEISHU_APP_ID: APP.id, CC_FEISHU_APP_SECRET: APP.secret,
     },
-    stdio: 'ignore',
-  });
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }));
   await waitFor(() => feishu.connected, '中控台连上假飞书的长连接');
 });
 

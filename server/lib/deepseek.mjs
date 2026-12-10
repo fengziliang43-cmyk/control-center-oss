@@ -49,7 +49,7 @@ export function buildSortMessages(ideaText, tiers = ['主线', '顺手小事', '
         '判断这条灵感是「具体要做的事（todo）」还是「只是想法或记录，不用做（note）」，只输出 json 对象，格式如下：',
         '{"kind":"todo","title":"简短标题","body":"补充说明（没有就空串）","reason":"一句话说明为什么这样分","project":"项目卡名字或空串","report":"只有 note 才写的汇报，todo 填空串","decide":"auto 或 ask","ask_why":"decide 是 ask 时写要决定什么，auto 填空串"}',
         'project：这条灵感明显属于上面某个项目卡时，照抄那个名字，一字不差；拿不准就填空串。',
-        'report：kind 是 note 时，把这条想法整理成给用户的一段简短汇报（150–300 字）：说清想法是什么、和哪个项目或哪件事有关、以后什么情况下值得再看；不编造事实，不展开成计划。kind 是 todo 时填空串。',
+        'report：kind 是 note 且 decide 是 ask 时，把这条想法整理成给用户的一段简短汇报（150–300 字）：说清想法是什么、和哪个项目或哪件事有关、以后什么情况下值得再看；不编造事实，不展开成计划。其余情况填空串。',
         'decide：这条能不能不问用户、直接处理。auto＝直接处理：todo 直接放进待办的收件箱，note 直接从灵感里删掉；ask＝留在灵感里等用户来定。',
         '以下情况一律 ask：意思含糊、能有几种理解，或分不清该做还是不该做；涉及花钱、对外发消息或投递、删除东西、账号密码、健康或用药这类重大或不可逆的事；可能改变现有主线或要排优先级；note 里有以后用得上、删了可惜的信息；你拿不准。只有清楚具体的小事、或明显没有保留价值的随口记录才 auto。',
         'ask_why：decide 是 ask 时，用一句话写清要决定什么；auto 时填空串。',
@@ -127,6 +127,17 @@ export function sensitiveWhy(...texts) {
   for (const [name, re] of MUST_ASK) {
     const m = all.match(re);
     if (m) return `提到了「${m[0]}」，${name}这类事要你定`;
+  }
+  return null;
+}
+
+// 发给 DeepSeek 之前的前置守卫：账号密码与健康用药高敏主题不自动外发，留给用户手工拍板
+const PRE_SEND_SENSITIVE = MUST_ASK.filter(([name]) => name === '账号密码' || name === '健康或用药');
+export function preSendSensitiveWhy(...texts) {
+  const all = texts.filter(t => typeof t === 'string' && t).join('\n');
+  for (const [name, re] of PRE_SEND_SENSITIVE) {
+    const m = all.match(re);
+    if (m) return `提到了「${m[0]}」，${name}这类内容不自动发给 DeepSeek，留给你定（确需分拣可手动点按钮）`;
   }
   return null;
 }

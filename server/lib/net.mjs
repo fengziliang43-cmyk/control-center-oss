@@ -6,5 +6,5 @@ const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 export const isLoopback = address => LOOPBACK.has(address);
 
 export function hostAllowed(host, port) {
-  return [`127.0.0.1:${port}`, `localhost:${port}`].includes(String(host || '').toLowerCase());
+  return [`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`].includes(String(host || '').toLowerCase());
 }

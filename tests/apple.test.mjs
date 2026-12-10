@@ -15,7 +15,7 @@ const { getSummary } = await import('../server/lib/summaries.mjs');
 const { checkSummary } = await import('../server/lib/explain.mjs');
 const { screentimeSummary } = await import('../server/lib/screentime.mjs');
 const NOW = Date.parse('2026-11-02T03:30:00Z');
-const clear = () => { for (const f of ['health.txt', 'health-history.json', 'calendar.json', 'screentime.json', 'status.json']) rmSync(path.join(dir, f), { force: true }); };
+const clear = () => { for (const f of ['health.txt', 'health-icloud.txt', 'health-history.json', 'calendar.json', 'screentime.json', 'status.json']) rmSync(path.join(dir, f), { force: true }); };
 
 test.after(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -110,4 +110,27 @@ test('历史文件写坏了也不影响看最新这份', async () => {
   copyFileSync(fixture('health-export.txt'), path.join(dir, 'health.txt'));
   writeFileSync(path.join(dir, 'health-history.json'), '{写坏了');
   assert.equal((await appleOverview(NOW)).health.status, 'ok');
+});
+
+test('双通道与坏文件容错：旧 iCloud 不倒灌最新飞书，坏导出不遮蔽已有 30 天历史', async () => {
+  clear();
+  const exportOf = (at, stepDate, steps) => ['中控台健康导出 v2', '导出于', at, '步数日期', stepDate, '步数', steps, '完'].join('\n');
+  // 先有飞书最新导出（11-02，8000 步），又有旧 iCloud 导出（11-01，4000 步）
+  writeFileSync(path.join(dir, 'health.txt'), exportOf('2026-11-02T08:15:00+08:00', '2026-11-02', '8000'));
+  writeFileSync(path.join(dir, 'health-icloud.txt'), exportOf('2026-11-01T08:15:00+08:00', '2026-11-01', '4000'));
+  let h = (await appleOverview(NOW)).health;
+  assert.equal(h.status, 'ok');
+  assert.equal(h.exportedAt, '2026-11-02T00:15:00.000Z');
+  assert.equal(h.steps.today, 8000);
+  assert.equal(h.steps.yesterday, 4000);
+  assert.equal(h.warning, undefined);
+
+  // 最新导出损坏时：只要 health-history.json 完好，仍返回 ok 保留历史，并带不含路径的 warning
+  writeFileSync(path.join(dir, 'health.txt'), '中控台健康导出 v2\n导出于\n2026-11-02T08:15:00+08:00\n步数日期\n2026-11-02\n步数\n8000\n');
+  writeFileSync(path.join(dir, 'health-icloud.txt'), '坏掉的截断导出');
+  h = (await appleOverview(NOW)).health;
+  assert.equal(h.status, 'ok');
+  assert.equal(h.steps.today, 8000);
+  assert.ok(typeof h.warning === 'string' && h.warning.length > 0);
+  assert.ok(!h.warning.includes(dir));
 });

@@ -4,12 +4,19 @@
 import path from 'node:path';
 import { config } from './config.mjs';
 import { mergeHealth } from './lib/health.mjs';
-import { updateJson } from './lib/store.mjs';
+import { readJson, updateJson } from './lib/store.mjs';
+
+const HISTORY = path.join(config.appleDir, 'health-history.json');
+
+export async function readHealthHistory() {
+  const h = await readJson(HISTORY, null);
+  return h && typeof h === 'object' && Array.isArray(h.steps) ? h : null;
+}
 
 export async function absorbHealth(parsed) {
   let merged = parsed;
   try {
-    await updateJson(path.join(config.appleDir, 'health-history.json'), null, history => {
+    await updateJson(HISTORY, null, history => {
       merged = mergeHealth(history, parsed);
       return JSON.stringify(merged) === JSON.stringify(history) ? undefined : merged;
     }, { mode: 0o600 });

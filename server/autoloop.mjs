@@ -10,6 +10,7 @@ import path from 'node:path';
 import { config } from './config.mjs';
 import { readJson } from './lib/store.mjs';
 import { hubCardView } from './lib/feishu.mjs';
+import { cleanAgyEnv } from './lib/agy.mjs';
 import { rotate } from './lib/logs.mjs';
 
 const HOME = config.autoloopHome;
@@ -58,7 +59,7 @@ async function hubAlive() {
 // 网页用的是新位置，引擎定时跑的每周整理却去读写默认位置
 export const HUB_PASS = ['CC_TODO', 'CC_VAULT', 'CC_LOCAL', 'CC_TZ', 'CC_NAME'];
 export function hubEnv(source = process.env) {
-  const env = Object.fromEntries(Object.entries(source).filter(([k]) => !k.startsWith('CC_') || HUB_PASS.includes(k)));
+  const env = Object.fromEntries(Object.entries(cleanAgyEnv(source)).filter(([k]) => !k.startsWith('CC_') || HUB_PASS.includes(k)));
   return { ...env, AGENT_AUTOLOOP_HOME: HOME };
 }
 

@@ -1,4 +1,4 @@
-// 本机页的纯函数（二期第 6 件，方案见 docs/本机页方案-2026-11-14.md）：引擎的 /v1/state → GET /api/local 的回应。
+// 本机页的纯函数：引擎的 /v1/state → GET /api/local 的回应。
 import { buildFlows } from './flows.mjs';
 import {
   bjDate, bjFull, bjHM, bjShort, clean, coveredFrom, cronSlots,

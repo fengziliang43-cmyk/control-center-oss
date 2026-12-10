@@ -1,6 +1,6 @@
 // 叫 agy（Antigravity 命令行）的公共部分：按 JSON 读回结果，拍文件快照、比出新建和改动的文件。
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -24,22 +24,73 @@ export const MODEL = MODELS.write;
 // 每一步单独限时（默认 90 分钟），要比引擎给这条规则的时限短，超时时才来得及交回说明
 export const DEFAULT_TIMEOUT_MS = 90 * 60_000;
 export const NO_BG_GUARD = '不要用 find ~ 或跨目录慢扫描，也不要把命令或子任务留在后台运行；结束汇报前确认所有命令都已执行完成。';
-export const LOGS = path.join(os.homedir(), 'Library', 'Logs', '中控台', 'agy');
+export const LOGS = process.env.CC_LOG_DIR ? path.join(process.env.CC_LOG_DIR, 'agy') : path.join(os.homedir(), 'Library', 'Logs', '中控台', 'agy');
 
 export function agyCommand({ prompt, conversation = null, logName, model = MODEL }) {
-  const args = ['-p', prompt, '--model', model, '--dangerously-skip-permissions', '--output-format', 'json', '--print-timeout', '0', '--log-file', path.join(LOGS, `${logName}.log`)];
+  const args = ['-p', prompt, '--model', model, '--output-format', 'json', '--print-timeout', '0', '--log-file', path.join(LOGS, `${logName}.log`)];
   if (conversation) args.push('--conversation', conversation);
   return { file: AGY, args };
+}
+
+// 清理从 Antigravity/agent 会话继承的临时沙箱代理、失效 CA 证书和前缀环境变量
+const AGENT_ENV_PREFIX = /^(?:ANTIGRAVITY_|JETSKI_|AGY_|CHROME_DEVTOOLS_MCP_)/;
+const CA_CERT_ENVS = [
+  'SSL_CERT_FILE',
+  'NODE_EXTRA_CA_CERTS',
+  'REQUESTS_CA_BUNDLE',
+  'CURL_CA_BUNDLE',
+  'AWS_CA_BUNDLE',
+  'PIP_CERT',
+  'GIT_SSL_CAINFO',
+  'GRPC_DEFAULT_SSL_ROOTS_FILE_PATH',
+  'npm_config_cafile',
+];
+const PROXY_ENVS = ['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy', 'ALL_PROXY', 'all_proxy', 'NO_PROXY', 'no_proxy'];
+
+export function cleanAgyEnv(baseEnv = process.env) {
+  const out = {};
+  let hasAgentEnv = false;
+  for (const [k, v] of Object.entries(baseEnv || {})) {
+    if (v === undefined) continue;
+    if (AGENT_ENV_PREFIX.test(k)) {
+      hasAgentEnv = true;
+      continue;
+    }
+    out[k] = v;
+  }
+  for (const key of CA_CERT_ENVS) {
+    const val = out[key];
+    if (!val) continue;
+    if (String(val).includes('proxy_cert_')) {
+      hasAgentEnv = true;
+      delete out[key];
+    } else if (!existsSync(val)) {
+      delete out[key];
+    }
+  }
+  const pathVal = out.PATH ?? out.Path;
+  if (typeof pathVal === 'string' && pathVal.includes('agy-plugin-cli-')) {
+    hasAgentEnv = true;
+    const pathKey = Object.hasOwn(out, 'PATH') ? 'PATH' : 'Path';
+    out[pathKey] = pathVal.split(path.delimiter).filter(seg => seg && !seg.includes('agy-plugin-cli-')).join(path.delimiter);
+  }
+  if (hasAgentEnv) {
+    for (const key of PROXY_ENVS) delete out[key];
+  }
+  return out;
 }
 
 // 跑一轮，返回 { ok, answer, conversation, usage, minutes }
 export function runAgy({ prompt, conversation = null, cwd, logName, model = MODEL, timeoutMs = DEFAULT_TIMEOUT_MS }) {
   keepAwake();
-  mkdirSync(LOGS, { recursive: true });
+  mkdirSync(LOGS, { recursive: true, mode: 0o700 });
+  const logFile = path.join(LOGS, `${logName}.log`);
+  closeSync(openSync(logFile, 'a', 0o600));
+  chmodSync(logFile, 0o600);
   const { file, args } = agyCommand({ prompt, conversation, logName, model });
   const limit = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : DEFAULT_TIMEOUT_MS;
   const started = Date.now();
-  const r = spawnSync(file, args, { cwd, encoding: 'utf8', maxBuffer: 64 << 20, timeout: limit });
+  const r = spawnSync(file, args, { cwd, env: cleanAgyEnv(process.env), encoding: 'utf8', maxBuffer: 64 << 20, timeout: limit });
   let result = null;
   try {
     result = JSON.parse(r.stdout);

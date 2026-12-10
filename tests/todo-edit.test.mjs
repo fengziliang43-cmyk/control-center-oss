@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { parseTodo } from '../server/lib/todo.mjs';
-import { removeItem, moveItem, addItem, recordCompletion, recordIdea, IDEA_RECORD_HEAD, diffLines, EditError } from '../server/lib/todo-edit.mjs';
+import { parseTodo, buildView } from '../server/lib/todo.mjs';
+import { removeItem, moveItem, addItem, scheduleItem, recordCompletion, recordIdea, IDEA_RECORD_HEAD, diffLines, EditError } from '../server/lib/todo-edit.mjs';
 
 const md = readFileSync(fileURLToPath(new URL('./fixtures/todo-sample.md', import.meta.url)), 'utf8');
 const item = (text, title) => parseTodo(text).items.find(i => i.title === title);
@@ -146,4 +146,33 @@ test('diffLines 给出删掉和加上的行，行号分别按改动前后算', (
   assert.equal(d[1].text, '- **示例头像**：把 10-09 定稿的头像换到两个账号上；出镜图以后再做。[[projects/示例头像]]');
   assert.equal(linesOf(moved)[d[1].line - 1], d[1].text);
   assert.deepEqual(diffLines(md, md), []);
+});
+
+test('scheduleItem 改写或追加下一步日期时间，保留项目链接并校验日期时间格式', () => {
+  const sample = [
+    '## 主线',
+    '- [ ] **有下一步**：背景描述。下一步：11-01 交初稿。[[projects/中控台]]',
+    '- [ ] **没下一步**：背景描述 [[projects/中控台]]',
+    '- [ ] **有历史**：**下一步：旧材料已于 11-02 送达；继续等回信。**',
+  ].join('\n');
+  const out1 = scheduleItem(sample, ref(sample, '有下一步'), { date: '12-10', time: '14:30' });
+  const v1 = buildView(parseTodo(out1.md), { today: { month: 12, day: 10 } }).find(x => x.title === '有下一步');
+  assert.deepEqual([v1.status, v1.time], ['today', '14:30']);
+  assert.equal(v1.card, 'projects/中控台');
+
+  const out2 = scheduleItem(sample, ref(sample, '没下一步'), { date: '2026-12-11', time: '' });
+  const v2 = buildView(parseTodo(out2.md), { today: { month: 12, day: 11 } }).find(x => x.title === '没下一步');
+  assert.deepEqual([v2.status, v2.time], ['today', null]);
+  assert.equal(v2.card, 'projects/中控台');
+
+  const history = scheduleItem(sample, ref(sample, '有历史'), { date: '12-10', time: '15:05' });
+  const historyView = buildView(parseTodo(history.md), { today: { month: 12, day: 10 } }).find(x => x.title === '有历史');
+  assert.deepEqual([historyView.status, historyView.time], ['today', '15:05']);
+  assert.match(history.md, /旧材料已于 11-02 送达/);
+  const rescheduled = scheduleItem(history.md, ref(history.md, '有历史'), { date: '12-10', time: '16:00' });
+  assert.match(rescheduled.md, /下一步：12-10 16:00；旧材料/);
+
+  assert.throws(() => scheduleItem(sample, ref(sample, '有下一步'), { date: '13-40' }), isEdit('BAD_DATE'));
+  assert.throws(() => scheduleItem(sample, ref(sample, '有下一步'), { date: '2026-02-29' }), isEdit('BAD_DATE'));
+  assert.throws(() => scheduleItem(sample, ref(sample, '有下一步'), { date: '12-10', time: '25:99' }), isEdit('BAD_TIME'));
 });

@@ -2,8 +2,8 @@ import { toMin } from './shared.js';
 
 export function pickToday(items, limit = 5) {
   const rank = t => {
+    if (t.status === 'done') return 5;
     if (t.status === 'today' || t.status === 'overdue') return 0;
-    if (t.status === 'done') return 4;
     if (t.status === 'assist') return 3;
     if (t.tier === 'main') return 1;
     if (t.tier === 'side' && t.status === 'you') return 2;

@@ -220,7 +220,10 @@ export function bodyPage(h, raw, t) {
     h.empty?.length ? `这次没读到${h.empty.join('、')}` : '',
   ].filter(Boolean).join('；');
   const ready = t.explain && !/data-act="explain"/.test(t.explain);
-  const board = sleepCard(h, t, size) + stepsCard(h, t, size)
+  const warnCard = h.warning
+    ? `<section class="w err glass" style="grid-row:auto;grid-column:1/-1" aria-label="健康导出提示"><div class="hd">最新健康导出未更新</div><p class="t">${t.esc(h.warning)}。下面继续展示已保存的历史数据。</p></section>`
+    : '';
+  const board = warnCard + sleepCard(h, t, size) + stepsCard(h, t, size)
     + BODY_METRICS.map(m => metricW(m, h, t)).join('')
     + (t.explain ? `<section class="w explainc glass${ready ? ' full' : ''}" id="body-explain">${t.explain}</section>` : '')
     + `<section class="w m glass clear" id="body-later"><div class="hd">以后接进来</div><div class="ttl setup">每日运动、饮食</div><p class="cap2">现在还没有数据来源，接上以后放这里。</p></section>`;

@@ -209,9 +209,11 @@ export function screenOf(parsed, r) {
 }
 
 export function recapSummary(view) {
+  const closed = Boolean(view.range.closed);
   return {
     period: String(view.range.label ?? '').split(' ')[0],
-    closed: Boolean(view.range.closed),
+    days: view.range.days ?? null,
+    closed,
     done: {
       total: view.done.total,
       prevTotal: view.done.prevTotal,
@@ -221,7 +223,8 @@ export function recapSummary(view) {
       created: view.ideas.created,
       auto: view.ideas.auto,
       kept: view.ideas.kept,
-      waiting: view.ideas.waiting,
+      waiting: closed ? null : view.ideas.waiting,
+      logCapped: Boolean(view.ideas.logCapped),
     },
     health: view.health ? {
       stepsAvg: view.health.steps.avg,
@@ -243,7 +246,7 @@ export function recapSummary(view) {
 
 export const recapHash = summary => createHash('sha256').update(JSON.stringify(summary)).digest('hex').slice(0, 16);
 
-const SYSTEM = '你是中控台的回顾助手。用户给你的是用户这段时间的汇总数字（JSON），单位：睡眠是分钟，屏幕使用时间是秒。用 2 到 3 句中文白话总结这段时间：先说做成了什么，再说身体和作息的变化，最后可以点出一个值得注意的地方。只根据给的数字说，不编数字；不做医学判断，不给诊断和治疗建议；不给投资建议。closed 是 false 表示这段时间还没过完，不要下结论式的评价。只回一个 JSON 对象：{"say": "……"}，say 不超过 120 个字。';
+const SYSTEM = '你是中控台的回顾助手。用户给你的是你这段时间的汇总数字（JSON），单位：睡眠是分钟，屏幕使用时间是秒。用 2 到 3 句中文白话总结这段时间：先说做成了什么，再说身体和作息的变化，最后可以点出一个值得注意的地方。只根据给的数字说，不编数字；不做医学判断，不给诊断和治疗建议；不给投资建议。closed 是 false 表示这段时间还没过完（days 为已过去天数），不要下结论式的评价，也不要把前几天拿去和整段上一周期硬比。只回一个 JSON 对象：{"say": "……"}，say 不超过 120 个字。';
 
 export function buildRecapMessages(summary) {
   return [

@@ -28,7 +28,7 @@ export async function readUsageSummary() {
     capYuan: config.deepseekCapYuan,
     calls: Number(cur.calls) || 0,
     keyConfigured: Boolean(key),
-    model: PRICE.model,
+    model: config.deepseekModel,
     priceCheckedAt: PRICE.checkedAt,
   };
 }
@@ -80,7 +80,7 @@ async function send(messages, { key, month, est, maxTokens }) {
         Accept: 'application/json',
       },
       body: JSON.stringify({
-        model: PRICE.model,
+        model: config.deepseekModel,
         messages,
         thinking: { type: 'enabled' },
         response_format: { type: 'json_object' },
@@ -88,7 +88,10 @@ async function send(messages, { key, month, est, maxTokens }) {
       }),
       signal: AbortSignal.timeout(90_000),
     });
-  } catch {
+  } catch (err) {
+    if (err?.name === 'TimeoutError' || err?.name === 'AbortError') {
+      throw new DeepseekError(504, 'TIMEOUT', 'DeepSeek 思考超时（超过 90 秒），稍后再试');
+    }
     throw new DeepseekError(502, 'UPSTREAM', '连不上 DeepSeek，稍后再试');
   }
 

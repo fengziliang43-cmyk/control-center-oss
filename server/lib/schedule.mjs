@@ -69,7 +69,7 @@ function nextCronSlot(expr, afterMs, limitMs) {
   return null;
 }
 
-// 每条定时规则看多远（docs/无人值守方案-2026-11-17.md「二」）：一天至少跑一次的（量化收盘核验）看近 1 天；
+// 每条定时规则看多远：一天至少跑一次的看近 1 天；
 // 更稀的（每周整理）看近 8 天，不然周日 20:00 没跑，过一天就看不到了。只算规则文件改动（since）以后、10 分钟以前的落点。
 function scheduleWindow(cron, since, now) {
   const all = cronSlots(cron, now - 8 * DAY, now - 10 * 60_000);

@@ -1,4 +1,4 @@
-// 回顾页接口测试（server/recap-routes.mjs）：端口 4884，假 DeepSeek 端口 4883。
+// 回顾页接口测试（server/recap-routes.mjs）：端口 14884，假 DeepSeek 端口 14883。
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -10,8 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { bjDate, rangeOf } from '../server/lib/recap.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = 4884;
-const DS_PORT = 4883;
+const PORT = 14884;
+const DS_PORT = 14883;
 const base = `http://127.0.0.1:${PORT}`;
 const dir = mkdtempSync(path.join(tmpdir(), 'cc-recap-routes-'));
 const vaultDir = path.join(dir, 'vault');

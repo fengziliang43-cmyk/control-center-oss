@@ -1,7 +1,7 @@
 // 飞书机器人 v1（2026-11-02 决定）：在手机飞书里记灵感、看待办、收健康导出。由 Mac 主动连飞书（长连接），不用公网地址。
 // · 连上以后先补拉关机期间的单聊记录（按 message_id 去重），关机时发的不会丢，只是开机后才处理、才回复。
 // · 只认单聊里主人发的消息：第一个发消息的人就是主人，记在 .local/feishu.json；别人发的不理也不回。
-// · 回复只带待办标题、时间和下一步；健康导出的回复只说有哪几类，不带数值。密码、量化账本不经过飞书。
+// · 回复只带待办标题、时间和下一步；健康导出的回复只说有哪几类，不带数值。密码不经过飞书。
 //   健康导出原文是用户自己从手机发来的，会留在飞书的聊天记录里（2026-11-05 决定放宽）。改待办留到 v2。
 // · 快捷指令也能经自定义机器人把健康导出发进一个群（全自动，不用用户动手）：只认第一个发来有效导出的群，只认机器人发的、
 //   以「中控台健康导出」开头的文字；成功了不说话，第一次连上和出问题才到单聊说一声。Mac 睡着时发的，醒来从群的历史补。
@@ -464,6 +464,13 @@ export const feishuChannel = {
     const { chatId } = await readJson(STATE, {});
     const data = await call('POST', '/open-apis/im/v1/messages?receive_id_type=chat_id', {
       receive_id: chatId, msg_type: 'interactive', content: JSON.stringify(card), uuid: uuid.slice(0, 50),
+    });
+    return data.message_id;
+  },
+  async pushText(text, uuid) {
+    const { chatId } = await readJson(STATE, {});
+    const data = await call('POST', '/open-apis/im/v1/messages?receive_id_type=chat_id', {
+      receive_id: chatId, msg_type: 'text', content: JSON.stringify({ text }), uuid: uuid.slice(0, 50),
     });
     return data.message_id;
   },

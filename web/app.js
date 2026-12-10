@@ -130,10 +130,6 @@ async function loadRecap() {
     if (recapRange !== reqRange) return;
     recap = res;
     recapError = null;
-    if (res.range.closed && res.say === null && res.sayReady && !recapAutoTried.has(res.range.key)) {
-      recapAutoTried.add(res.range.key);
-      saySummary(reqRange);
-    }
   } catch (err) {
     if (recapRange === reqRange) recapError = err.message;
   }
@@ -353,8 +349,9 @@ const todayHead = (icon, title, right = '') => `<div class="hd"><span class="bad
 const shortTitle = title => [...(title ?? '')].length > 16 ? [...title].slice(0, 16).join('') + '…' : (title ?? '');
 
 function todayTodoW(items) {
-  const picked = pickToday(items), done = picked.filter(t => t.status === 'done').length;
-  const progress = `<span class="prog" aria-hidden="true">${picked.map(t => `<i${t.status === 'done' ? ' class="on"' : ''}></i>`).join('')}</span>`;
+  const picked = pickToday(items), doneToday = data.todo?.doneToday ?? 0;
+  const dots = [...Array(Math.min(doneToday, 6)).fill(true), ...Array(Math.min(picked.length, Math.max(0, 8 - Math.min(doneToday, 6)))).fill(false)];
+  const progress = `<span class="prog" aria-hidden="true">${dots.map(on => `<i${on ? ' class="on"' : ''}></i>`).join('')}</span>`;
   const rows = picked.map((t, i) => {
     const status = t.status, d = domainOf(t);
     const label = status === 'today' ? (t.time || '今天') : ({ overdue: '过期待核', assist: '交给助手', wait: '在等', you: '你来做' }[status] ?? '');
@@ -366,7 +363,8 @@ function todayTodoW(items) {
       ${label ? `<em class="chip ${chip}">${esc(label)}</em>` : ''}</li>`;
   }).join('');
   const active = items.filter(t => !['frozen', 'backup'].includes(t.tier));
-  return `<section class="w today-card glass" id="w-todo">${todayHead(CHECK_SVG, '今天要做', `${progress}<span class="meta">${picked.length} 件 · 做完 ${done} 件</span>`)}
+  const metaText = `${picked.length} 件待做${doneToday ? ` · 今天已勾 ${doneToday} 件` : ''}`;
+  return `<section class="w today-card glass" id="w-todo">${todayHead(CHECK_SVG, '今天要做', `${progress}<span class="meta">${metaText}</span>`)}
     <ol class="tasks">${rows || '<li class="empty-note">今天没有标了要做的事</li>'}</ol>
     <div class="ft"><span>在等别人 ${items.filter(t => t.status === 'wait').length} · 冻结 ${items.filter(t => ['frozen', 'backup'].includes(t.tier)).length}</span><button data-view="todo">全部待办 ${active.length} ›</button></div></section>`;
 }
@@ -378,7 +376,7 @@ function ideasW() {
   const recent = data.autoSort?.recent || [];
   const i = ideas.find(i => i.auto?.state === 'ask') ?? ideas[0];
   const quote = i ? `<button class="quote" data-act="idea" data-id="${esc(i.id)}"><p>「${esc(i.text)}」</p><span class="by">${ideaRowStatus(i)}</span></button>` : '<p class="empty-note">想到什么，在下面记一句</p>';
-  const done = recent.length ? `<button class="auto-link" data-act="idea-auto-log">DeepSeek 最近自动处理了 ${recent.length} 条 ›</button>` : '';
+  const done = recent.length ? `<button class="auto-link" data-act="idea-auto-log">已处理 ${recent.length} 条（可找回 / 撤回）›</button>` : '';
   return `<section class="w today-card glass" id="w-ideas" aria-label="灵感">
     ${todayHead(IC.idea, '灵感', `<button class="meta more" data-view="ideas">收件箱 ${ideas.length} 条 ›</button>`)}
     ${quote}${done}
@@ -447,7 +445,7 @@ function sleepW() {
   svg += '</svg>';
   const big = last.asleep !== null ? `${Math.floor(last.asleep / 60)}<small> 时 </small>${last.asleep % 60}<small> 分</small>` : '—';
   return `<section class="w today-card glass" id="w-sleep" data-act="health" tabindex="0" role="button" aria-label="睡眠，点开看详情">
-    ${todayHead(IC.sleep, '睡眠', `<span class="meta">${h.stale ? `${esc(ago(h.exportedAt))}导出` : `${esc(lastNightText(h))} · 7 晚对比`}</span>`)}
+    ${todayHead(IC.sleep, '睡眠', `<span class="meta">${h.warning ? '导出格式有误 · 见详情' : h.stale ? `${esc(ago(h.exportedAt))}导出` : `${esc(lastNightText(h))} · 7 晚对比`}</span>`)}
     <div class="mrow"><div class="lft"><div class="vbig num">${big}</div><p class="cap2">${esc(sleepNote(h))}<br>成人建议每晚 ≥7 小时¹</p></div><div class="chart">${svg}</div></div>
   </section>`;
 }
@@ -528,7 +526,7 @@ function todayW(items) {
   const overdue = rem?.overdue ?? [], due = rem?.today ?? [];
   const reminders = [...overdue, ...due].slice(0, 2);
   const body = !c || c.calendar.status !== 'ok' ? '<p class="cap2">日历和提醒还没读到</p>'
-    : `<ul class="tl">${shown.map(e => `<li class="${e.now ? 'now' : e === next ? 'next' : e.past || e.at < nowMin() ? 'past' : ''}"><time>${esc(e.tm)}</time><i class="pt"></i><div><b>${esc(e.tx)}</b>${e === next ? `<em>${esc(untilText(e.tm))}</em>` : ''}</div></li>`).join('')}</ul>`;
+    : `<ul class="tl">${shown.map(e => `<li class="${e.now ? 'now' : e === next ? 'next' : e.past ? 'past' : ''}"><time>${esc(e.tm)}</time><i class="pt"></i><div><b>${esc(e.tx)}</b>${e === next ? `<em>${esc(untilText(e.tm))}</em>` : ''}</div></li>`).join('')}</ul>`;
   return `<section class="w today-card glass" id="w-today" data-act="schedule" tabindex="0" role="button" aria-label="今天的日程，点开看今天和接下来及提醒">
     ${todayHead(IC.cal, '日程', `<span class="meta">${plan.count ? `今天 <b>${plan.count}</b> 件` : '今天没排事'}${plan.freeMin ? ` · 还空 <b>${hmText(plan.freeMin)}</b>` : ''}</span>`)}${body}
     <div class="ag-foot">${upcoming ? `<p class="rem next"><span class="tag">接下来</span><span>${esc(dayLabel(upcoming))} · ${esc(upcoming.title)}：${esc(upcoming.text)}</span></p>` : ''}
@@ -660,6 +658,7 @@ function openHealth(refetch = true) {
   }
 
   sheet(`<span class="st">身体 · Apple 健康</span><h3>身体与健康数据</h3>
+    ${h.warning ? `<p class="warn">${esc(h.warning)}</p>` : ''}
     <p class="why">iPhone ${esc(ago(h.exportedAt))}导出的${h.stale ? '，超过一天半没更新：在手机上跑一次快捷指令，把导出发给飞书机器人就能更新' : ''}。</p>
     ${h.empty?.length ? `<p class="why">这次导出没读到：${esc(h.empty.join('、'))}。多半是快捷指令的设置：先看 iPhone「设置 → 隐私与安全性 → 健康 → 快捷指令」里这几项开了没有；开了就看快捷指令里查这一项的那一步，开头的蓝字不能是上一步的名字（点它选「清除」）。改好，再导出一次。</p>` : ''}
     ${s.counted ? `<div class="kv">
@@ -725,7 +724,7 @@ function openSchedule(refetch = true) {
   // 没有的那半句不写，免得出现「还空 0」「有 0 件」
   const lead = [plan.freeMin ? `今天还空 ${hmText(plan.freeMin)}` : '', unscheduled.length ? `看板里有 ${unscheduled.length} 件今天要做、还没定时间` : ''].filter(Boolean).join('；');
   const leadText = lead ? `${lead}。` : '';
-  sheet(`${head}<p class="why">${c ? `数据助手 ${c.ageMinutes < 1 ? '刚刚' : `${c.ageMinutes} 分钟前`}读的${c.stale ? '（中控台.app 开着时每 10 分钟读一次）' : ''}。` : ''}${leadText}</p>${calPart}${unscheduledPart}${tomorrowPart}${upcomingPart}${remPart}${explainBlock('calendar')}${note}`);
+  sheet(`${head}<p class="why">${c ? `数据助手 ${agoMin(c.ageMinutes)}读的${c.stale ? '（中控台.app 开着时每 10 分钟读一次；按 ⇧⌘R 可刷新）' : ''}。` : ''}${leadText}</p>${calPart}${unscheduledPart}${tomorrowPart}${upcomingPart}${remPart}${explainBlock('calendar')}${note}`);
 }
 
 const SCREEN_NOTE = '<p class="note">数据来自这台 Mac 记的「哪个 app 在前台、什么时候」，是估算：同一时刻只算一个 app，只算屏幕亮着的时间，凌晨 0–5 点是北京时间；可能和系统「屏幕使用时间」里的数字对不上。交给 DeepSeek 的只有时长和分类名，不带 app 名字。</p>';
@@ -744,7 +743,7 @@ function openScreen(refetch = true) {
           <li>菜单「显示 → 刷新 Apple 数据」，几秒后这里就有数了。</li>
         </ol></div>${SCREEN_NOTE}`);
     } else {
-      sheet(`${head}<h3>读不到屏幕使用时间</h3><p class="why">${esc(status === 'missing' ? '没找到这台 Mac 记应用使用的文件。' : status === 'badSchema' ? '系统记应用使用的文件换了结构，数据助手认不出来了；把这件事查看日志 Code。' : raw?.message || '数据助手没读出来，下一轮会再试。')}</p>${SCREEN_NOTE}`);
+      sheet(`${head}<h3>读不到屏幕使用时间</h3><p class="why">${esc(status === 'missing' ? '没找到这台 Mac 记应用使用的文件。' : status === 'badSchema' ? '系统记应用使用的文件换了结构，数据助手认不出来了；打开「显示 → 刷新 Apple 数据」重试，仍读不到时查看数据助手日志。' : raw?.message || '数据助手没读出来，下一轮会再试。')}</p>${SCREEN_NOTE}`);
     }
     return;
   }
@@ -758,7 +757,7 @@ function openScreen(refetch = true) {
   const devRows = y && y.devices.length > 1 ? y.devices.map(([c, sec]) => `<div><span>${DEV[c] || c}</span><b>${durText(sec)}</b></div>`).join('') : '';
   const phone = st.weekClasses.includes('iphone') ? '' : '<p class="why">iPhone 和 iPad 的暂时读不到：它们的屏幕使用时间只存在系统受保护的数据库里（macOS 26 上连「完全磁盘访问」也进不去），所以这里只有这台 Mac 的。</p>';
   sheet(`${head}<h3>${y ? `昨天 ${durText(y.seconds)}` : '昨天没有记录'}</h3>
-    <p class="why">${esc(scope)}的使用时间，数据助手 ${st.ageMinutes < 1 ? '刚刚' : `${st.ageMinutes} 分钟前`}读的${st.stale ? '（中控台.app 开着时每 10 分钟读一次）' : ''}。</p>
+    <p class="why">${esc(scope)}的使用时间，数据助手 ${agoMin(st.ageMinutes)}读的${st.stale ? '（中控台.app 开着时每 10 分钟读一次；按 ⇧⌘R 可刷新）' : ''}。</p>
     <div class="kv">
       <div><span>昨天合计</span><b>${y ? durText(y.seconds) : '—'}</b></div>
       <div><span>之前 7 天平均</span><b>${st.baseline === null ? '—' : durText(st.baseline)}</b></div>
@@ -786,10 +785,11 @@ function feishuState() {
 function openFeishu() {
   const f = feishu, [state] = feishuState();
   sheetKind = 'feishu';
-  const privacy = '<p class="note">经过飞书的只有你在飞书上发的灵感原话和 DeepSeek 对它的建议、你自己发的、或快捷指令发进群的健康导出原文（会留在飞书的聊天记录和群里），和「待办」卡片里的标题、时间、下一步。密码、量化账本不经过飞书；在 Mac 上记的灵感，原话也不发到飞书。</p>';
+  const privacy = '<p class="note">经过飞书的只有你在飞书上发的灵感原话和 DeepSeek 对它的建议、你自己发的、或快捷指令发进群的健康导出原文（会留在飞书的聊天记录和群里），和「待办」卡片里的标题、时间、下一步。密码不经过飞书；在 Mac 上记的灵感，原话也不发到飞书。</p>';
   if (f?.configured) {
     sheet(`<span class="st">飞书机器人</span><h3>${esc(state)}</h3>
-      <p class="why">${f.connected ? `连上于 ${fmtTime(f.connectedAt)}${f.lastMessageAt ? `，最近一条消息 ${fmtTime(f.lastMessageAt)}` : ''}。` : esc(f.error || '正在重连，网络恢复后会自己连上。')}</p>
+      <p class="why">${f.connected ? `连上于 ${fmtTime(f.connectedAt)}${f.lastMessageAt ? `，最近一条消息 ${fmtTime(f.lastMessageAt)}` : ''}。` : '正在重连，网络恢复后会自己连上。'}</p>
+      ${f.error ? `<p class="why bad">${esc(f.error)}</p>` : ''}
       <div class="row"><div class="k">怎么用</div><ul class="steps"><li>发任何文字：记一条灵感，进这里的灵感收件箱；拿不准的发卡片问你，点一下就办。</li><li>发「灵感」：把等你定的再发一遍。</li><li>发「待办」：看今天、主线、顺手和收件箱里的事，点一条可以勾掉或换小节，确认了才写。</li><li>发快捷指令拷出来的健康导出：更新身体数据。</li><li>Mac 关着时发的不会丢，开机后补上再回复。卡片要 Mac 醒着、中控台开着才点得了。</li></ul></div>
       ${f.bound ? '' : '<p class="why">还没认主人：第一个在单聊里发消息的人会被认作主人，之后别人发的一律不理。</p>'}${privacy}`);
     return;
@@ -876,12 +876,28 @@ function syncNav() {
   });
 }
 function renderSysPill() {
-  const sum = localSummary(local, sentinel, localError);
+  const sum = localSummary(local, sentinel, localError, feishu);
   const pill = $('#sysPill');
   $('.sys-v', pill).textContent = sum.tone === 'ok' ? '正常' : sum.tone === 'warn' ? ` · ${sum.label}` : '';
+  const cnt = $('#sysPillN');
+  if (cnt) {
+    cnt.textContent = sum.tone === 'warn' && sum.attention > 0 ? String(sum.attention) : '';
+    cnt.hidden = !(sum.tone === 'warn' && sum.attention > 0);
+  }
   pill.classList.toggle('warn', sum.tone === 'warn');
   pill.classList.toggle('loading', sum.tone !== 'ok' && sum.tone !== 'warn');
   pill.setAttribute('aria-label', `后台：${sum.label}，点开看本机页`);
+  const sideBtn = $('#sidePill'), sideN = $('#sidePillN');
+  if (sideBtn && data) {
+    const todoUrgent = (data.todo?.items || []).filter(t => t.status === 'today' || t.status === 'overdue').length;
+    const ideasAsk = (data.ideas || []).filter(i => i.auto?.state === 'ask').length;
+    const n = todoUrgent + ideasAsk;
+    if (sideN) {
+      sideN.textContent = n > 0 ? String(n) : '';
+      sideN.hidden = n <= 0;
+    }
+    sideBtn.setAttribute('aria-pressed', String(Boolean(panel)));
+  }
 }
 function setView(next) {
   if (['todo', 'ideas', 'projects'].includes(next)) return openPanel(next);
@@ -899,7 +915,6 @@ function setView(next) {
 }
 function openPanel(kind) {
   if (!panel) panelLastFocus = document.activeElement;
-  if (view !== 'overview') view = 'overview';
   panel = kind;
   history.replaceState(null, '', `#${kind}`);
   if (kind === 'projects' && Date.now() - projectsAt > 30_000) loadProjects().then(() => { if (data && wantsProjects()) paint(); });
@@ -911,7 +926,7 @@ function closePanel() {
   const focus = panelLastFocus;
   panel = null;
   panelLastFocus = null;
-  history.replaceState(null, '', location.pathname);
+  history.replaceState(null, '', view === 'overview' ? location.pathname : `#${view}`);
   if (data) paint();
   const restore = focus?.isConnected ? focus : focus?.id ? document.getElementById(focus.id) : focus?.dataset.view ? $(`[data-view="${focus.dataset.view}"]`) : null;
   if (restore?.focus) restore.focus({ preventScroll: true });
@@ -989,7 +1004,7 @@ async function loadSkills() {
   catch (err) { skillsError = err.message; }
 }
 function renderLocal() {
-  const page = localPage(local, sentinel, { sentinelError, localError, skills, skillsError });
+  const page = localPage(local, sentinel, { sentinelError, localError, skills, skillsError, feishu });
   showPage(page);
   if (!skills && !skillsError && Date.now() - skillsAt > 600_000) {
     skillsAt = Date.now();
@@ -1054,6 +1069,8 @@ function renderWardrobe() {
 function render() {
   const { now, todo } = data;
   const items = todo.items;
+  const demoBadge = $('#demoBadge');
+  if (demoBadge) demoBadge.hidden = !data.demo;
   applyTheme();
   syncNav();
   renderSysPill();
@@ -1080,15 +1097,17 @@ function render() {
   if (askN) parts.push(`灵感 ${askN} 条等你定`);
 
   const err = todo.ok ? '' : `<section class="w today-card err glass" id="w-todo"><div class="hd">读不到 TODO.md</div><p class="t">${
-    /EPERM|EACCES/.test(todo.error.code) ? 'macOS 没给这个程序读「文稿」文件夹的权限。从终端运行 <code>npm start</code> 启动，或在系统设置里给权限。' : esc(todo.error.message)
-  }<br><code>${esc(todo.path)}</code></p></section>`;
+    todo.error?.code === 'ENOENT' ? '还没有找到 TODO.md，可以先创建一个空白看板模板开始用。'
+      : /EPERM|EACCES/.test(todo.error.code) ? 'macOS 没给这个程序读「文稿」文件夹的权限。从终端运行 <code>npm start</code> 启动，或在系统设置里给权限。'
+        : esc(todo.error.message)
+  }<br><code>${esc(todo.path)}</code></p>${todo.error?.code === 'ENOENT' ? '<div class="actions" style="margin-top:10px"><button class="btn mac-only" data-act="todo-init">创建空白 TODO.md（先看预览）</button></div>' : ''}</section>`;
 
   showPage({
     date: `${now.month}月${now.day}日 ${now.weekday.startsWith('星期') ? now.weekday : `星期${now.weekday.replace(/^周/, '')}`} · ${now.hour < 11 ? '上午' : now.hour < 13 ? '中午' : now.hour < 18 ? '下午' : '晚上'} ${pad(now.hour)}:${pad(now.minute)}`,
     title, briefHtml: parts.length ? parts.join('；') + '。' : '今天没有排了时间的事。', tools: '',
-    board: `<div class="tgrid">${err || todayTodoW(items)}${todayW(items)}${outfitW()}${sleepW()}${moveW()}${screenW()}${ideasW()}${todayProjectsW()}</div>`,
+    board: `<div class="tgrid">${err || todayTodoW(items)}${todayW(items)}${ideasW()}${sleepW()}${moveW()}${screenW()}${outfitW()}${todayProjectsW()}</div>`,
     notes: `<p>¹ 成人每晚建议睡眠 7 小时或以上。依据：美国睡眠医学会（AASM）与睡眠研究学会（SRS）2015 年联合共识。</p>
-    <p>待办实时读自 TODO.md${todo.mtime ? `（最后修改 ${new Date(todo.mtime).toLocaleString('zh-CN', { timeZone: now.timeZone, hour12: false })}）` : ''}；时间按北京时间。后台读自本机${sentinel ? `（${fmtTime(sentinel.generatedAt)}）` : ''}；${appleSources()}。</p>`,
+    <p>待办实时读自 TODO.md${todo.mtime ? `（最后修改 ${new Date(todo.mtime).toLocaleString('zh-CN', { timeZone: now.timeZone, hour12: false })}）` : ''}；看板时区为 ${esc(now.timeZone)}。后台读自本机${sentinel ? `（${fmtTime(sentinel.generatedAt)}）` : ''}；${appleSources()}。</p>`,
   });
   }
   renderPanel();
@@ -1155,6 +1174,13 @@ function openTodo(key) {
   const statusSeg = frozen ? '' : `<div class="row"><div class="k">急不急、该谁动（决定颜色浓淡；只存在这台 Mac，不改 TODO.md）</div>
     <div class="seg" data-seg="status" data-key="${esc(t.key)}">${[['today', '今天'], ['you', '你来做'], ['assist', '交给助手'], ['wait', '在等别人'], ['overdue', '过期待核']].map(([v, l]) => `<button data-v="${v}" aria-pressed="${t.status === v}">${l}</button>`).join('')}</div>
     ${t.status !== t.statusAuto ? `<p class="tag" style="margin-top:8px">自动判断是「${STATUS_TEXT[t.statusAuto]}」，<button class="lnk" style="font-size:12px;min-height:0" data-act="reset-hint" data-key="${esc(t.key)}">改回自动</button></p>` : ''}</div>`;
+  const defaultDate = `${pad(data.now.month)}-${pad(data.now.day)}`;
+  const schedPart = frozen ? '' : `<form class="row sched-row" id="todoSchedForm" data-key="${esc(t.key)}" autocomplete="off"><div class="k">改期 / 定时间（会改 TODO.md，先给你看改动）</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px">
+      <input id="todoSchedDate" maxlength="10" placeholder="MM-DD" value="${esc(defaultDate)}" aria-label="日期" style="width:92px;font:inherit;font-size:14px;color:var(--ink);background:var(--chip);border:1px solid var(--track);border-radius:10px;padding:6px 10px">
+      <input id="todoSchedTime" maxlength="5" placeholder="HH:MM 可空" value="${esc(t.time || '')}" aria-label="时间" style="width:104px;font:inherit;font-size:14px;color:var(--ink);background:var(--chip);border:1px solid var(--track);border-radius:10px;padding:6px 10px">
+      <button class="lnk" type="submit">排进这天 ›</button>
+    </div></form>`;
   sheetKind = 'todo';
   sheet(`<div style="--tc:${domainOf(t).rgb}">${statusEl(t)}<h3>${esc(displayTitle(t))}</h3>${areaEl(t)}
     ${t.next ? `<div class="row"><div class="k">下一步</div><div class="nx"><span class="ck static"></span><span class="t">${esc(cleanNext(t.next))}${t.time ? `（${t.time}）` : ''}</span></div></div>` : ''}
@@ -1162,6 +1188,7 @@ function openTodo(key) {
     <div class="row"><div class="k">TODO.md 第 ${t.line} 行原文</div><div class="full">${esc(t.body)}</div></div>
     <div class="row"><div class="k">分量（决定格子大小；会改 TODO.md，先给你看改动）</div>
       <div class="seg" data-seg="tier" data-key="${esc(t.key)}">${t.tier === 'inbox' ? '<button disabled aria-pressed="true">收件箱</button>' : ''}${MOVE_TO.map(v => `<button data-v="${v}" aria-pressed="${t.tier === v}"${t.tier === v ? ' disabled' : ''}>${TIERS[v]}</button>`).join('')}</div></div>
+    ${schedPart}
     ${statusSeg}
     <div class="actions"><button class="btn" data-act="todo-done" data-key="${esc(t.key)}">${frozen ? '不做了，移出看板' : '做完了，勾掉'}</button></div>
     <div class="links">${t.card ? `<a href="${obsidian(t.card)}">在 Obsidian 打开项目卡</a>` : ''}<a href="${obsidian('TODO')}">打开 TODO.md</a></div></div>`);
@@ -1205,10 +1232,34 @@ async function applyEdit(btn) {
     const left = res.ideaLeft ? '但这条灵感没删掉，手动删一下。' : '';
     toast(pre.file ? `${res.summary}了。${left}` : `${res.summary}，已经写进 TODO.md。${left}`);
   } catch (err) {
+    if (err.code === 'STALE' || /被改过/.test(err.message)) {
+      await load();
+      let canRetry = true;
+      if (payload.raw) {
+        const freshItem = (data?.todo?.items || []).find(x => x.raw === payload.raw);
+        if (freshItem) pendingEdit.payload = { ...payload, line: freshItem.line, raw: freshItem.raw };
+        else canRetry = false;
+      }
+      if (canRetry && sheetKind === 'edit') {
+        const msg = `${pre.file ? '灵感记录' : 'TODO.md'}刚被别处改过，你写的草稿已保留。`;
+        const errEl = $('#editStaleErr');
+        if (errEl) errEl.textContent = msg;
+        else $('#sheetBody .actions')?.insertAdjacentHTML('beforebegin', `<p class="bad" id="editStaleErr" role="alert" style="margin-top:10px">${msg}</p>`);
+        btn.disabled = false;
+        btn.dataset.act = 'edit-repreview';
+        btn.textContent = '按最新版重新看改动';
+        toast('文件刚被改过，点一下可按最新版重新看改动。');
+        return;
+      }
+      pendingEdit = null;
+      closeSheet();
+      toast(`${pre.file ? '灵感记录' : 'TODO.md'}刚被别处改过，这一条找不到了，已经刷新。`);
+      return;
+    }
     pendingEdit = null;
     closeSheet();
     await load();
-    toast(/被改过/.test(err.message) ? `${pre.file ? '灵感记录' : 'TODO.md'}刚被别处改过，已经刷新，请再点一次。` : `没写成：${err.message}`);
+    toast(`没写成：${err.message}`);
   }
 }
 function todoRef(key) {
@@ -1263,14 +1314,16 @@ function openIdea(id, draft = '') {
   const del = `<button class="lnk" data-act="del-idea" data-id="${esc(i.id)}">删掉这条</button>`;
   let head = `<span class="st">${ICON.wait}待分拣</span>`;
   let detail = `<p class="why">${esc(ago(i.createdAt))}在${i.source === 'feishu' ? '飞书上' : '这台 Mac 上'}记的。可以点下面让 DeepSeek 先判断要不要做，或者自己决定。</p>`;
-  let actions = `${sortBtn}<button class="btn" data-act="idea-add" data-id="${esc(i.id)}">加入待办</button>${del}`;
+  let actions = `${sortBtn}<button class="btn" data-act="idea-add" data-id="${esc(i.id)}">加入待办</button><button class="lnk" data-act="idea-note" data-id="${esc(i.id)}">写进灵感记录</button>${del}`;
   if (!s && ideaSorting(i)) {
     head = `<span class="st">${ICON.assist}DeepSeek 分拣中…</span>`;
     detail = '<p class="why">刚记下，DeepSeek 正在判断：清楚的小事会直接加进待办，没用的直接删，拿不准的留在这里等你定。一般几十秒。</p>';
     actions = del;
   } else if (!s && i.auto?.state === 'failed') {
-    const why = { NO_KEY: '还没把 key 放进钥匙串', BUDGET: '本月 DeepSeek 花费到上限了', BAD_KEY: 'key 不对', BAD_REPLY: 'DeepSeek 返回的格式不对' }[i.auto.code] || '连不上 DeepSeek';
+    const why = { NO_KEY: '还没把 key 放进钥匙串', BUDGET: '本月 DeepSeek 花费到上限了', BAD_KEY: 'key 不对', BAD_REPLY: 'DeepSeek 返回的格式不对', TIMEOUT: 'DeepSeek 思考超过 90 秒超时了' }[i.auto.code] || '连不上 DeepSeek';
     detail = `<p class="why">自动分拣没成功（${esc(why)}）。可以再让 DeepSeek 分拣一次，或者自己决定。</p>`;
+  } else if (!s && i.auto?.state === 'ask' && i.auto.askWhy) {
+    detail = `<p class="why"><b>要你定：</b>${esc(i.auto.askWhy)}</p>` + detail;
   }
 
   if (s) {
@@ -1329,7 +1382,10 @@ async function sortIdea(id, followup = '') {
       CHAT_LIMIT: `已经追问 ${FOLLOW_MAX} 次了`,
       NO_SUGGESTION: '先分拣一次再追问',
       BAD_FOLLOWUP: '追问要写 1–500 个字',
-    }[err.code] || '稍后再试';
+      TIMEOUT: 'DeepSeek 思考超过 90 秒超时了，稍后再试',
+      BAD_REPLY: 'DeepSeek 返回的格式不对，稍后再试',
+      PRIVATE: err.message || '包含敏感信息，不发给 DeepSeek',
+    }[err.code] || err.message || '稍后再试';
     toast(`${followup ? '没改成' : '没分拣成'}：${msg}`);
   }
 }
@@ -1381,11 +1437,15 @@ function openIdeaNote(id) {
   const i = data.ideas.find(x => x.id === id);
   if (!i) return;
   const s = i.suggestion || {};
+  const raw = i.text.trim();
+  const cut = raw.search(/[。！？!?\n]/);
+  const head = cut === -1 ? raw : raw.slice(0, cut);
+  const fallbackTitle = head.length > 30 ? head.slice(0, 30) : head;
   sheetKind = 'idea-note';
   sheet(`<span class="st">${ICON.assist}写进灵感记录</span><h3>放进 vault 的 archive/灵感记录.md</h3>
     <form class="form" id="ideaNoteForm" autocomplete="off">
-      <label class="fld"><span>标题</span><input id="noteTitle" maxlength="200" value="${esc(s.title || '')}"></label>
-      <label class="fld"><span>汇报</span><textarea id="noteBody" rows="7" maxlength="2000">${esc(s.report || s.body || '')}</textarea></label>${s.project ? `
+      <label class="fld"><span>标题</span><input id="noteTitle" maxlength="200" value="${esc(s.title || fallbackTitle)}"></label>
+      <label class="fld"><span>汇报</span><textarea id="noteBody" rows="7" maxlength="2000">${esc(s.report || s.body || raw)}</textarea></label>${s.project ? `
       <label class="chk"><input type="checkbox" id="noteProject" checked>带上项目卡链接 [[projects/${esc(s.project)}]]</label>` : ''}
       <div class="actions" style="margin-top:4px"><button class="btn" type="submit">看改动</button><button class="lnk" type="button" data-act="idea" data-id="${esc(i.id)}">返回</button></div>
     </form>
@@ -1409,7 +1469,7 @@ async function delIdea(btn) {
     await api(`/api/ideas/${encodeURIComponent(btn.dataset.id)}`, { method: 'DELETE' });
     closeSheet();
     await load();
-    toast('删掉了；在「自动处理记录」里能放回。');
+    toast('已移到「最近处理与回收站」，点「放回灵感」可找回。');
   } catch (err) {
     toast(`没删成：${err.message}`);
   }
@@ -1450,20 +1510,26 @@ function openAutoLog() {
   sheetKind = 'idea-auto-log';
   const rows = recent.map(r => {
     const what = r.action === 'added'
-      ? '加进了待办收件箱'
-      : r.restored
-        ? '删掉过，已放回灵感'
-        : r.by === 'mac'
-          ? '你在 Mac 上删掉了'
-          : r.by === 'feishu'
-            ? '你在飞书上删掉了'
-            : '判断不用做，删掉了';
-    const back = r.action === 'dropped' && !r.restored ? `<button class="lnk mac-only" data-act="idea-restore" data-id="${esc(r.logId)}">放回灵感</button>` : '';
-    return `<li><b>${esc(r.title || '自动处理记录')}</b><p class="path">${esc(what)} · <span class="ago">${esc(ago(r.at))}</span></p><p>「${esc(r.text)}」</p>${r.reason ? `<p class="path">理由：${esc(r.reason)}</p>` : ''}${r.report ? `<div class="report">${esc(r.report)}</div>` : ''}${back}</li>`;
+      ? (r.undone ? '自动加进待办，已撤回' : r.by === 'mac' ? '你在 Mac 上加进了待办收件箱' : r.by === 'feishu' ? '你在飞书上加进了待办收件箱' : '加进了待办收件箱')
+      : r.action === 'noted'
+        ? '写进了灵感记录'
+        : r.restored
+          ? '删掉过，已放回灵感'
+          : r.by === 'mac'
+            ? '你在 Mac 上删掉了'
+            : r.by === 'feishu'
+              ? '你在飞书上删掉了'
+              : '判断不用做，删掉了';
+    const back = r.action === 'dropped' && !r.restored
+      ? `<button class="lnk mac-only" data-act="idea-restore" data-id="${esc(r.logId)}">放回灵感</button>`
+      : (r.action === 'added' && !r.by && r.addedRaw && !r.undone
+          ? `<button class="lnk" data-act="idea-undo-add" data-id="${esc(r.logId)}">撤回入箱</button>`
+          : '');
+    return `<li><b>${esc(r.title || '处理记录')}</b><p class="path">${esc(what)} · <span class="ago">${esc(ago(r.at))}</span></p><p>「${esc(r.text)}」</p>${r.reason ? `<p class="path">理由：${esc(r.reason)}</p>` : ''}${r.report ? `<div class="report">${esc(r.report)}</div>` : ''}${back}</li>`;
   }).join('');
-  sheet(`<span class="st">${ICON.assist}自动处理和删掉的灵感</span><h3>最近 ${recent.length} 条</h3>
+  sheet(`<span class="st">${ICON.assist}最近处理与回收站</span><h3>最近 ${recent.length} 条</h3>
     <ul class="list" style="margin-top:12px">${rows || '<li>还没有。</li>'}</ul>
-    <p class="note">加进待办的在 TODO.md 的「收件箱」一节，不要的可以在看板上勾掉；删掉的点「放回灵感」就回到收件箱，放回的不再自动分拣。</p>`);
+    <p class="note">自动加进 TODO.md「收件箱」的可以点「撤回入箱」（不会记进完成记录）；删掉的点「放回灵感」就回到收件箱，放回的不再自动分拣。</p>`);
 }
 async function restoreIdea(logId) {
   try {
@@ -1474,10 +1540,22 @@ async function restoreIdea(logId) {
     toast(`没放回：${err.message}`);
   }
 }
+async function undoIdeaAdd(logId) {
+  try {
+    await api(`/api/ideas/auto/${encodeURIComponent(logId)}/undo`, { method: 'POST', body: '{}' });
+    await load();
+    toast('已从 TODO.md 收件箱撤回并放回灵感。');
+  } catch (err) {
+    toast(`没撤回：${err.message}`);
+  }
+}
 function openCapture() {
+  const autoNote = data?.autoSort?.enabled
+    ? '记下后 DeepSeek 自动分拣：清楚的小事直接进待办，没用的直接删，拿不准的留着等你定。'
+    : '记下后先进灵感收件箱，打开右上角「事项 → 灵感」可手动分拣、加入待办或写进灵感记录。';
   sheet(`<span class="st">${ICON.you}记灵感</span><h3>想到什么，记下来。</h3>
     <form class="cap-in" id="sheetCap" autocomplete="off" style="margin-top:16px;height:48px"><input id="sheetCapInput" placeholder="一句话就行" aria-label="记灵感" enterkeyhint="send" maxlength="2000"><button class="go" type="submit" aria-label="记下">${IC.send}</button></form>
-    <p class="note">记下后 DeepSeek 自动分拣：清楚的小事直接进待办，没用的直接删，拿不准的留着等你定。</p>`);
+    <p class="note">${autoNote}</p>`);
   setTimeout(() => $('#sheetCapInput').focus(), 60);
 }
 
@@ -1622,14 +1700,17 @@ document.addEventListener('click', e => {
     return;
   }
   const act = el.dataset.act;
-  if (act === 'panel-close') closePanel();
+  if (act === 'panel-open') { if (panel) closePanel(); else openPanel('todo'); }
+  else if (act === 'panel-close') closePanel();
   else if (act === 'open') openTodo(el.dataset.key);
   else if (act === 'todo-new') openTodoAdd();
+  else if (act === 'todo-init') previewEdit({ op: 'init' });
   else if (act === 'todo-done') {
     e.stopPropagation();
     const ref = todoRef(el.dataset.key);
     if (ref) previewEdit({ op: 'complete', ...ref });
   } else if (act === 'edit-apply') applyEdit(el);
+  else if (act === 'edit-repreview' && pendingEdit) previewEdit(pendingEdit.payload);
   else if (act === 'edit-cancel') { pendingEdit = null; closeSheet(); }
   else if (act === 'idea-sort') sortIdea(el.dataset.id);
   else if (act === 'idea-copy') copyReport(el.dataset.id);
@@ -1643,6 +1724,7 @@ document.addEventListener('click', e => {
   else if (act === 'del-idea') delIdea(el);
   else if (act === 'idea-auto-log') openAutoLog();
   else if (act === 'idea-restore') restoreIdea(el.dataset.id);
+  else if (act === 'idea-undo-add') undoIdeaAdd(el.dataset.id);
   else if (act === 'reset-hint') setHint(el.dataset.key, null);
   else if (act === 'feishu') openFeishu();
   else if (act === 'health') { if (health()) setView('body'); else openHealthSetup(); }
@@ -1716,6 +1798,14 @@ document.addEventListener('click', e => {
   }
 });
 document.addEventListener('submit', async e => {
+  if (e.target.id === 'todoSchedForm') {
+    e.preventDefault();
+    const ref = todoRef(e.target.dataset.key);
+    const date = ($('#todoSchedDate')?.value || '').trim();
+    const time = ($('#todoSchedTime')?.value || '').trim();
+    if (ref && date) previewEdit({ op: 'schedule', ...ref, date, time });
+    return;
+  }
   if (e.target.id === 'followForm') {
     e.preventDefault();
     const text = $('#followInput').value.trim();

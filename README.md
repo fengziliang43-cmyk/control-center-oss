@@ -33,20 +33,21 @@
 
 ## 快速开始
 
-需要 Node 24 以上。在仓库根目录运行：
+在仓库根目录先确认 Node.js 版本为 24 或更高，再启动假数据演示。
 
 ```bash
+node --version
 npm run demo     # 假数据演示：http://127.0.0.1:4871
-npm test         # 跑测试
-npm run privacy  # 扫一遍仓库里有没有个人信息
 ```
 
-用你自己的看板（格式见下面「看板格式」）：
+用自己的看板时，先按 Ctrl+C 结束演示，再运行下面的命令。页面提示找不到看板时，可预览并确认创建空白看板。
 
 ```bash
 CC_TODO=~/Documents/notes/TODO.md CC_NAME=你的称呼 npm start
 # 打开 http://127.0.0.1:4800
 ```
+
+如果终端提示端口被占用，可用 `CC_PORT=4801 npm start` 换端口，浏览器也改打开 4801。换端口时请保留原来设置的 `CC_TODO`。
 
 ## 配置
 
@@ -60,7 +61,7 @@ CC_TODO=~/Documents/notes/TODO.md CC_NAME=你的称呼 npm start
 | `CC_TZ` | 「今天」和日程按哪个时区算 | `Asia/Shanghai` |
 | `CC_HOST` | 监听地址，保持本机 | `127.0.0.1` |
 | `CC_PORT` | 端口 | `4800`；演示是 `4871` |
-| `CC_LOCAL` | 本机状态目录（灵感收件箱、标记等，不进 Git） | 工程里的 `.local/` |
+| `CC_LOCAL` | 本机状态目录（灵感收件箱、标记等，不进 Git）；使用自定义路径会进入隔离模式（不读宿主机钥匙串、不连正式引擎，也不扫描宿主机对话与磁盘） | 工程里的 `.local/` |
 | `CC_APPLE` | Apple 数据目录 | `~/Library/Application Support/local.control-center/apple/` |
 | `CC_LOG_DIR` | 服务历史日志目录 | 用默认 `.local/` 时是 `~/Library/Logs/中控台/`；换了 `CC_LOCAL` 就不写，除非设了它 |
 | `CC_DEEPSEEK_BASE` | AI 接口地址 | `https://api.deepseek.com` |
@@ -75,7 +76,7 @@ CC_TODO=~/Documents/notes/TODO.md CC_NAME=你的称呼 npm start
 几点说明：
 
 - `~` 是你的主目录。`CC_TODO`、`CC_VAULT`、`CC_LOCAL` 会自己展开 `~/`，别的路径变量请写完整路径，比如 `"$HOME/..."`。
-- AI 用的是 DeepSeek 的 `deepseek-v4-pro`（开思考、要 JSON 回答），模型名写在代码里；`CC_DEEPSEEK_BASE` 用来换成同一套接口的地址。`CC_DEEPSEEK_KEY` 设成空串，就不再读钥匙串。
+- AI 用的是 DeepSeek 的 `deepseek-v4-pro`（开思考、要 JSON 回答），可用 `CC_DEEPSEEK_MODEL` 改模型，`CC_DEEPSEEK_BASE` 用来换成同一套接口的地址。`CC_DEEPSEEK_KEY` 设成空串，就不再读钥匙串。
 - 飞书的两个凭证变量设了任何一个，就不读钥匙串，两个都要填。
 - 引擎规则和数据助手按北京时间算，不跟 `CC_TZ` 走。
 
@@ -130,7 +131,7 @@ CC_TODO=~/Documents/notes/TODO.md CC_NAME=你的称呼 npm start
 
 - 服务只听本机，也只认本机的 Host。存储和后台任务只读；手动深度扫描只接受本机发来的请求。
 - 钥匙（AI 接口、飞书）放 macOS 钥匙串或环境变量，不进代码、日志、接口回应和 Git。
-- 发给 AI 的：分拣只发这条灵感原文、看板的小节名和项目卡名字，追问时再带上之前的对话；健康、日程、屏幕时间的白话解读只发汇总数字，不发原始记录、事件标题和人名。可选的每周整理会让 `agy` 读看板和选中的项目卡，见 [docs/engine.md](docs/engine.md)。
+- 发给 AI 的：分拣只发这条灵感原文、看板的小节名和项目卡名字，追问时再带上之前的对话；健康、日程、屏幕时间的白话解读只发汇总数字，不发原始记录、事件标题和人名。回顾只有点「让 DeepSeek 写一句」时，才发送该时段的汇总数字。自动分拣遇到账号密码和健康用药等敏感主题会留给你处理。每周整理会把看板和选中的项目卡复制到独立临时目录供 `agy` 读取，权限说明见 [docs/engine.md](docs/engine.md)。
 - 天气和地名搜索用 Open-Meteo：查天气带经纬度，搜地名带搜索词。
 - 飞书会收到灵感原话、AI 的建议、待办卡片的内容，以及你发过去的健康导出。
 - 健康数据存在 Apple 数据目录里，只在你的 Mac 上；测试和演示只用 `tests/fixtures/` 的假数据。

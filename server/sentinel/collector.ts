@@ -24,6 +24,9 @@ import {
   scanControlCenterTasks,
   type AgentSource,
 } from "./other-agents.ts";
+import { config } from "../config.mjs";
+
+const ISOLATED_HOST = !config.localIsDefault && !process.env.CC_SENTINEL_FIXTURE;
 
 type Lifecycle = "started" | "completed" | "interrupted" | "unknown";
 
@@ -317,7 +320,7 @@ function scanRollout(file: string): RolloutState {
 }
 
 function getThreadRows(): ThreadRow[] {
-  if (!existsSync(STATE_DATABASE)) return [];
+  if (ISOLATED_HOST || !existsSync(STATE_DATABASE)) return [];
   const database = new DatabaseSync(STATE_DATABASE, { readOnly: true });
   try {
     return database
@@ -534,7 +537,7 @@ function describeSchedule(rrule: string | null): string {
 }
 
 function scanAutomations(): DashboardAutomation[] {
-  if (!existsSync(AUTOMATIONS_ROOT)) return [];
+  if (ISOLATED_HOST || !existsSync(AUTOMATIONS_ROOT)) return [];
   const entries = readdirSync(AUTOMATIONS_ROOT, { withFileTypes: true });
   const automations: DashboardAutomation[] = [];
   for (const entry of entries) {

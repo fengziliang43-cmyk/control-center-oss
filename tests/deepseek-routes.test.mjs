@@ -13,8 +13,8 @@ import { monthKey } from '../server/lib/deepseek.mjs';
 import { handleDeepseek } from '../server/deepseek-routes.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = 4897;
-const PORT_NOKEY = 4896;
+const PORT = 14897;
+const PORT_NOKEY = 14896;
 const base = `http://127.0.0.1:${PORT}`;
 const dir = mkdtempSync(path.join(tmpdir(), 'control-center-deepseek-'));
 const dirNoKey = mkdtempSync(path.join(tmpdir(), 'control-center-deepseek-nokey-'));

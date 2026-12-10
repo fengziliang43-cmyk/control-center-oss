@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { rotate, teeConsole } from '../server/lib/logs.mjs';
@@ -52,6 +52,8 @@ test('teeConsole：调一次，console.log(\'x %s\', \'y\') → 文件里有 x y
       const content = readFileSync(file, 'utf8');
       assert.ok(content.includes('x y'));
       assert.ok(content.includes('===== 启动'));
+      assert.equal(statSync(dir).mode & 0o777, 0o700);
+      assert.equal(statSync(file).mode & 0o777, 0o600);
     } finally {
       restore();
     }

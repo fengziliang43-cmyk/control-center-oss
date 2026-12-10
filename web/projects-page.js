@@ -1,4 +1,4 @@
-// 项目页（三期第 2 件，2026-11-17；方案 docs/三期后五件方案-2026-11-17.md，样稿 design-demos/projects-page-v1.html）：
+// 项目页：
 // 把 vault 项目卡按看板归属分三组列出，只读不改，点卡片在 Obsidian 里打开。只拼字符串（照 web/local-page.js）。
 import { domainOf, esc, obsidianUrl } from './shared.js';
 

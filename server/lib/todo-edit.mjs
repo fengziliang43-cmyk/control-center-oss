@@ -186,6 +186,52 @@ export function addItem(md, entry, toTier = 'inbox') {
   return { md: lines.join('\n'), added };
 }
 
+export function scheduleItem(md, ref, { date, time = '' } = {}) {
+  findRef(md, ref);
+  const dm = /^(?:(\d{4})-)?(\d{2})-(\d{2})$/.exec(String(date ?? '').trim());
+  const calendarDate = dm && `${dm[1] || '2000'}-${dm[2]}-${dm[3]}`;
+  const dateMs = calendarDate ? Date.parse(`${calendarDate}T00:00:00Z`) : NaN;
+  if (!Number.isFinite(dateMs) || new Date(dateMs).toISOString().slice(0, 10) !== calendarDate) {
+    throw new EditError('BAD_DATE', '日期要写有效的 MM-DD 或 YYYY-MM-DD');
+  }
+  const cleanTime = String(time ?? '').trim();
+  if (cleanTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(cleanTime)) {
+    throw new EditError('BAD_TIME', '时间格式要写 HH:MM（24 小时制）');
+  }
+  const stamp = cleanTime ? `${dm[2]}-${dm[3]} ${cleanTime}` : `${dm[2]}-${dm[3]}`;
+
+  const lines = md.split('\n');
+  const start = ref.line - 1;
+  let end = start + 1;
+  while (end < lines.length && isContinuation(lines[end])) {
+    end++;
+  }
+  const block = lines.slice(start, end);
+  const joined = block.join('\n');
+  const nextRe = /(下一步[：:])/;
+  if (nextRe.test(joined)) {
+    const idx = block.findIndex(l => nextRe.test(l));
+    block[idx] = block[idx].replace(
+      /(下一步[：:])\s*(?:(?:\d{4}-)?\d{2}-\d{2}(?:\s*[—~–-]\s*(?:\d{4}-)?\d{2}-\d{2})?(?:\s+\d{2}:\d{2})?[；]?\s*)?/,
+      (match, pfx, offset, line) => {
+        const rest = line.slice(offset + match.length);
+        // 历史记录不会被解析成日程，把排定时间放在独立分句里。
+        const historical = /^[^。；]*已于/.test(rest);
+        return `${pfx}${stamp}${historical ? '；' : ' '}`;
+      },
+    ).replace(/\s+([。，；])/g, '$1');
+  } else {
+    const lastIdx = block.length - 1;
+    const linkM = /\s*(\[\[[^\]]+\]\](?:\s*\[\[[^\]]+\]\])*)\s*$/.exec(block[lastIdx]);
+    const head = linkM ? block[lastIdx].slice(0, linkM.index).trimEnd() : block[lastIdx].trimEnd();
+    const tail = linkM ? linkM[1] : '';
+    const sep = head && !/[。！？：:]$/.test(head) ? '。' : '';
+    block[lastIdx] = `${head}${sep}下一步：${stamp}。${tail}`;
+  }
+  lines.splice(start, end - start, ...block);
+  return { md: lines.join('\n'), scheduled: stamp };
+}
+
 export function recordCompletion(recordMd, entry) {
   let b = String(entry?.body ?? '').replace(/\s+/g, ' ').trim();
   if (b.length > 80) {

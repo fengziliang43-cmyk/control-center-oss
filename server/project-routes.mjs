@@ -1,4 +1,4 @@
-// 项目页（三期第 2 件，方案 docs/三期后五件方案-2026-11-17.md）：GET /api/projects。
+// 项目页：GET /api/projects。
 // 只读 vault 的 projects/ 和 TODO.md；只交回卡片要显示的摘要，不带项目卡全文。
 import { lstat, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';

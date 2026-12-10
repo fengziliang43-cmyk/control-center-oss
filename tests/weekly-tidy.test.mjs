@@ -50,7 +50,7 @@ if (process.env.FAKE_WEEKLY_SELF) {
   const todo = path.join(process.env.CC_VAULT, 'TODO.md'), before = readFileSync(todo, 'utf8');
   await writeVault(todo, before + '- [ ] **飞书加的**：用户在飞书上点卡片加的。\\n', { expect: before });
 }
-appendFileSync(process.env.FAKE_AGY_LOG, JSON.stringify({ model: args[args.indexOf('--model') + 1] }) + '\\n');
+appendFileSync(process.env.FAKE_AGY_LOG, JSON.stringify({ model: args[args.indexOf('--model') + 1], cwd: process.cwd() }) + '\\n');
 console.log(JSON.stringify({ conversation_id: 'c1', status: 'SUCCESS', response: '清单写好了', usage: {} }));
 `;
 
@@ -116,7 +116,8 @@ test('定时一轮：发周报和两条建议，备份清掉，vault 原文不�
   assert.equal(Object.keys(state.pending).length, 2);
   assert.match(state.lastFingerprint, /^[a-f0-9]{64}$/);
   assert.deepEqual(readdirSync(s.backup), []);
-  assert.deepEqual(callsOf(s), [{ model: 'gemini-4-hydrogen-xhigh' }]);
+  assert.deepEqual(callsOf(s).map(c => c.model), ['gemini-4-hydrogen-xhigh']);
+  assert.notEqual(callsOf(s)[0].cwd, s.vault);
   assert.equal(readFileSync(s.todo, 'utf8'), MD);
   assert.equal(readFileSync(s.card, 'utf8'), bigCard);
 });

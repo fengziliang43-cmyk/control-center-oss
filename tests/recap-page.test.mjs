@@ -56,12 +56,29 @@ test('recapPage: 标题四种写法与周/月的前一段，date、brief、六�
       [0, 0, '这段时间还没勾掉事'],
     ];
     for (const [total, prevTotal, title] of cases) {
-      const page = recapPage({ ...BASE, range: { ...BASE.range, range }, done: { ...BASE.done, total, prevTotal } });
+      const page = recapPage({ ...BASE, range: { ...BASE.range, range, closed: true }, done: { ...BASE.done, total, prevTotal } });
       assert.equal(page.title, title);
       assert.equal(page.date, BASE.range.label);
       assert.equal(page.brief, '');
     }
   }
+  const openWeek = recapPage({
+    ...BASE,
+    range: { ...BASE.range, range: 'this-week', closed: false, days: 3, label: '这周 11-16 – 11-22' },
+    done: { ...BASE.done, total: 5, prevTotal: 2 },
+  });
+  assert.equal(openWeek.title, '这周前 3 天已勾掉 5 件（前一周共 2 件）');
+  const openEmpty = recapPage({
+    ...BASE,
+    range: { ...BASE.range, range: 'this-month', closed: false, days: 4, label: '这个月 11 月' },
+    done: { ...BASE.done, total: 0, prevTotal: 9 },
+  });
+  assert.equal(openEmpty.title, '这个月前 4 天还没勾掉事（前一个月共 9 件）');
+  const withCleanup = recapPage({ ...BASE, cleanup: { inbox: 2, overdue: 1, waitingIdeas: 1 } });
+  const cleanCard = card(withCleanup, 'r-cleanup');
+  assert.ok(cleanCard.includes('待收尾'));
+  assert.ok(cleanCard.includes('data-view="todo"'));
+  assert.ok(cleanCard.includes('data-view="ideas"'));
   const page = recapPage(BASE);
   assert.ok(page.board.startsWith('<div class="rgrid">'));
   assert.deepEqual([...page.board.matchAll(/id="(r-[^"]+)"/g)].map(m => m[1]), ['r-say', 'r-done', 'r-body', 'r-ideas', 'r-screen', 'r-auto']);
